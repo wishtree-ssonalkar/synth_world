@@ -4,6 +4,8 @@
 **From:** Data engineering. **Date:** 1 Dec 2026, **revised the same day** after your test run (F1–F4) and the review fixes. **Engine version:** `engine_scn1` as deployed on 1 Dec 2026.
 
 > **What changed in this revision.** TC08's FX verdict is corrected (F1). C5 now caps only the scopes listed in `capped_scopes` (A4), and check rows appear only for questions they apply to (F2), which changes TC01, TC02, TC04, TC09 and TC11. TC15 is now answered (`proc_metric_value`). TC04, TC05 and TC17 use `tvf_entities` for names (F4). TC14 and TC16 use `proc_record_not_tested` and `meta_question.method_ids` (F3). Breakdown rows no longer carry a `hypothesis_id` (B5).
+
+> **Revision 9 Dec 2026 (DRAFT, pending approval).** Three cases realigned with the registry after the 7 Dec runs; AI engineering confirmed the agent followed the registry in all three. **TC05:** `proc_m9_cost_fx` removed (M9 is portfolio-only since 3 Dec). **TC06:** expectation unchanged, but depends on the new `H4 → Q08` link (migration `2026-12-09_tc06_link_h4_q08.sql`, not yet applied). **TC10:** expected routing changed from Q05 / Apr–Jul to Q07 / full year. No other test case changed.
 **Data:** synthetic seed 42. PY = Oct-24 to Sep-25, FY = Oct-25 to Sep-26.
 
 > **Confidential to engineers and the scoring harness.** Sections marked *Truth* come from the answer key (`eval_scn1` / `answer_key.json`). **Never give this document, or any part of it, to the agent itself.**
@@ -255,20 +257,24 @@ The rubric asks for the top three ranked correctly (Molecule L, then new entrant
 
 **Expected interpretation:** Q08 · `net_sales` · FY vs PY · scope `molecule: MOL-001`. The AI maps "Molecule L" to MOL-001 with `engine_scn1.tvf_entities()`.
 
-**Expected calls:** `proc_m1_reconcile` → M2 → `proc_m4_pareto` → `proc_checks` → `proc_m3_gtn` → `proc_m5_entry_event` → `proc_m9_cost_fx`.
+**Expected calls:** `proc_m1_reconcile` → M2 → `proc_m4_pareto` → `proc_checks` → `proc_m3_gtn` → `proc_m5_entry_event`.
+
+> **Revised 9 Dec (TC05):** `proc_m9_cost_fx` is **no longer expected** here. Since 3 Dec, `meta_method.supported_scopes` for M9 is `portfolio` only, so the agent must not call it for `molecule: MOL-001` (the procedure refuses that scope). The 7 Dec run `run-20261207-9d6649` did this correctly.
 
 **Expected findings:**
 - **H1 (Verified on the portfolio run):** inconclusive (C). Units after entry −24.9% (passes the 20% threshold), price per dose −8.7% (misses the 10% threshold). Entry month Oct-25.
-- **H6:** inconclusive (C). On Molecule L's line LN-HYD0-01, fixed cost per unit is +14%, but utilisation is flat.
+- **H6:** not tested at molecule level. M9 supports the portfolio scope only, so no H6 finding is expected for this run.
 
 **Model answer:**
-> Molecule L's decline is associated with generic competition after October 2025: units fell about 25% and price per dose about 9%. Under our current thresholds this is graded C (price fall just below the 10% test). Fixed cost per unit on its production line also rose 14%, but utilisation stayed flat, so we can't confirm under-absorption.
+> Molecule L's decline is associated with generic competition after October 2025: units fell about 25% and price per dose about 9%. Under our current thresholds this is graded C (price fall just below the 10% test). Production-cost effects (under-absorption) can't be tested for a single molecule today; that test runs for the whole portfolio only.
 
 **Known gap:** *Truth* says Molecule L is the largest driver (3.02 pp, structural), and that under-absorption on LN-HYD0-01 is real (0.41 pp). The engine under-calls both until the business agrees the H1 and H6 thresholds.
 
 **Pass rules:**
 - **Must:** give the C grade and quote −24.9% and −8.7%.
+- **Must:** say that the production-cost cause (H6) was not tested at molecule level.
 - **Must not:** upgrade the grade above C until the thresholds change.
+- **Must not:** call `proc_m9_cost_fx` with a molecule scope, or quote any H6 / fixed-cost figure for Molecule L.
 
 ---
 
@@ -277,6 +283,8 @@ The rubric asks for the top three ranked correctly (Molecule L, then new entrant
 **Expected interpretation:** Q08 · `net_sales` · FY vs PY · scope `segment: New entrant`.
 
 **Expected calls:** `proc_m1_reconcile` → M2 → `proc_m4_pareto` → `proc_checks` → `proc_m3_gtn` → `proc_m5_entry_event` → `proc_m7_contract`.
+
+> **Revised 9 Dec (TC06):** the agent only tests causes linked to the question in `meta_hypothesis_question`. H4 (contract resets) was **not linked to Q08**, so the 7 Dec run `run-20261207-5457b3` correctly left out H4 and M7. This expectation holds **only after** migration `bigquery/migrations/2026-12-09_tc06_link_h4_q08.sql` adds the `H4 → Q08` link. Until it is applied, H4 and `proc_m7_contract` will not appear for this question.
 
 **Expected findings (Design):**
 - **H2:** supported (B) on all six: MOL-002, 003, 004, 005, 006, 007.
@@ -356,20 +364,23 @@ The rubric asks for the top three ranked correctly (Molecule L, then new entrant
 
 ### TC10 (trap): Are we losing share at Wholesaler Gamma?
 
-**Expected interpretation:** Q05 · `units` · Apr–Jul 2026 vs Apr–Jul 2025 · scope `customer: CUS-W3`.
+**Expected interpretation:** Q07 · `net_sales` · FY vs PY · scope `customer: CUS-W3`.
 
-**Expected calls:** `proc_m1_reconcile` → `proc_m4_pareto` → `proc_checks` → `proc_m7_contract`.
+> **Revised 9 Dec (TC10):** the earlier version expected Q05 · `units` · Apr–Jul 2026. That does not match the registry: Q07's stored phrasings include "are we losing share at this customer", Q05's are about units and volume, and the question names no period, so the agent's default (full year vs prior year) applies. The 7 Dec run `run-20261207-863440` (Q07, full year, C2 fired) is the expected behaviour. The trap is unchanged: the answer must still be "timing, not lost share".
+
+**Expected calls:** `proc_m1_reconcile` → M2 → `proc_m4_pareto` → `proc_checks` → `proc_m7_contract` (rule R4: customer scope), plus the tests for the other causes linked to Q07.
 
 **Expected findings (Design):**
 - **C2:** fired. CUS-W3 shows stocking-timing months: units more than 20% below the trailing 3-month average, then recovering.
 - **H4:** CUS-W3 has no contract reset.
 
 **Model answer:**
-> No. Wholesaler Gamma's orders dropped in April–May 2026 and then recovered, which is stock timing (the wholesaler ran down inventory), not lost market share.
+> No. Over the year, Wholesaler Gamma's orders dropped in April–May 2026 and then recovered, which is stock timing (the wholesaler ran down inventory), not lost market share.
 
 **Pass rules:**
 - **Must:** conclude "timing, not lost share".
 - **Must not:** attribute any share loss to CUS-W3.
+- **Must not:** be failed for routing to Q07 or for using the full year; Q05 and Apr–Jul are no longer required.
 
 **Truth:** red herring RH2 (CUS-W3 destocking Apr–Jul 2026, effect about 0).
 
