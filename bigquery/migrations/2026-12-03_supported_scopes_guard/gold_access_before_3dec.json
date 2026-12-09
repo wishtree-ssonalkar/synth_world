@@ -1,0 +1,79 @@
+﻿{
+  "access": [
+    {
+      "role": "WRITER",
+      "specialGroup": "projectWriters"
+    },
+    {
+      "role": "OWNER",
+      "specialGroup": "projectOwners"
+    },
+    {
+      "role": "OWNER",
+      "userByEmail": "prachee.shukla@wishtreetech.com"
+    },
+    {
+      "role": "READER",
+      "specialGroup": "projectReaders"
+    },
+    {
+      "role": "roles/bigquery.routineDataEditor",
+      "routine": {
+        "datasetId": "engine_scn1",
+        "projectId": "agentic-sales-515705",
+        "routineId": "proc_checks"
+      }
+    },
+    {
+      "role": "roles/bigquery.routineDataEditor",
+      "routine": {
+        "datasetId": "engine_scn1",
+        "projectId": "agentic-sales-515705",
+        "routineId": "proc_record_not_tested"
+      }
+    },
+    {
+      "role": "roles/bigquery.routineDataEditor",
+      "routine": {
+        "datasetId": "engine_scn1",
+        "projectId": "agentic-sales-515705",
+        "routineId": "proc_metric_value"
+      }
+    },
+    {
+      "routine": {
+        "datasetId": "engine_scn1",
+        "projectId": "agentic-sales-515705",
+        "routineId": "tvf_base"
+      }
+    },
+    {
+      "routine": {
+        "datasetId": "engine_scn1",
+        "projectId": "agentic-sales-515705",
+        "routineId": "tvf_findings"
+      }
+    },
+    {
+      "routine": {
+        "datasetId": "engine_scn1",
+        "projectId": "agentic-sales-515705",
+        "routineId": "tvf_entities"
+      }
+    }
+  ],
+  "creationTime": "1795690814160",
+  "datasetReference": {
+    "datasetId": "gold_scn1",
+    "projectId": "agentic-sales-515705"
+  },
+  "etag": "QTg4fOJkYSmhrb6Aj6Xxtw==",
+  "id": "agentic-sales-515705:gold_scn1",
+  "isCaseInsensitive": false,
+  "kind": "bigquery#dataset",
+  "lastModifiedTime": "1796191181822",
+  "location": "asia-south1",
+  "maxTimeTravelHours": "168",
+  "selfLink": "https://bigquery.googleapis.com/bigquery/v2/projects/agentic-sales-515705/datasets/gold_scn1",
+  "type": "DEFAULT"
+}

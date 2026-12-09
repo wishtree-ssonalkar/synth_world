@@ -1,0 +1,160 @@
+-- =====================================================================
+-- Scenario 1 -- supported_scopes guard + gold authorization repair
+-- 3 Dec 2026. Run as prachee.shukla@wishtreetech.com.
+--
+-- Two changes in one session, in this order:
+--   A. repaired gold_scn1's access list  (6 routines -> 13)
+--   B. added the supported_scopes guard to 9 procedures
+--   C. re-read the access list afterwards and confirmed 13 held
+-- =====================================================================
+--
+-- A. THE AUTHORIZATION REPAIR
+--
+-- Found on 3 Dec: gold_scn1 authorized only 6 routines / 10 access entries.
+-- Absent were all seven method procedures:
+--   proc_m1_reconcile  proc_m3_gtn  proc_m4_pareto  proc_m5_entry_event
+--   proc_m7_contract   proc_m8_cohort  proc_m9_cost_fx
+--
+-- Impact: an authorized routine reads gold on its own grant. Without the
+-- entry, those seven only work for a caller who already has gold rights.
+-- ai-agent-scn1 has none, so all seven would have failed on its first run.
+-- It stayed invisible because every call so far came from a human account
+-- with project-level access: 1087 CALL jobs, 0 failures.
+--
+-- Restored with `bq update --source` to 17 entries / 13 routines.
+-- Snapshots in this folder: gold_access_before_3dec.json (the broken
+-- state, 6 routines) and gold_access_after_3dec.json (repaired, 13).
+--
+-- CAUSE -- not established, and two candidates were ruled in/out:
+--   RULED OUT: `CREATE OR REPLACE PROCEDURE`. The 2 Dec pp_basis README
+--     claimed it preserves the grant, then this session's first reading of
+--     the evidence blamed it anyway, on the coincidence that the 7 missing
+--     routines were the 7 that migration replaced. Disproved directly: the
+--     9 replacements in part B below stripped nothing -- 13 routines before
+--     and 13 after. CREATE OR REPLACE is safe.
+--   REMAINING SUSPECT: a DatasetService.PatchDataset at 2026-12-02
+--     05:59:42 (prachee), the last access change before the loss. The
+--     2 Dec before-snapshot holds 12 routines; the live list afterwards
+--     held 6, and tvf_entities -- absent from that snapshot -- had been
+--     added. 12 - 7 + 1 = 6 is consistent with one patch written from an
+--     incomplete access list. The audit log does not record the request
+--     payload, so this cannot be confirmed.
+--
+-- CONVENTION, from now on: any migration that touches a routine ends by
+-- re-reading the access list and comparing it to the expected 13. Never
+-- assert it from a before-snapshot. Run check_gold_access.py (one folder
+-- up) -- it exits non-zero on drift.
+--
+--
+-- B. THE supported_scopes GUARD
+--
+-- The 9 .sql files here are the exact DDL deployed, one per procedure:
+--   proc_checks CHECKS | proc_m1_reconcile M1   | proc_m3_gtn M3
+--   proc_m4_pareto M4  | proc_m5_entry_event M5 | proc_m7_contract M7
+--   proc_m8_cohort M8  | proc_m9_cost_fx M9     | proc_metric_value VALUE
+-- Replay with:
+--   for f in proc_*.sql; do bq query --use_legacy_sql=false < "$f"; done
+--
+-- Each gained one block after its DECLARE section, before any data access:
+--
+--   IF (SELECT COUNT(*) FROM meta_scn1.meta_method
+--       WHERE method_id = '<MID>'
+--         AND IFNULL(p_scope_type, 'portfolio') IN UNNEST(supported_scopes)) = 0 THEN
+--     RAISE USING MESSAGE = FORMAT(
+--       '<MID> does not support scope_type %s (see meta_scn1.meta_method.supported_scopes)',
+--       IFNULL(p_scope_type, 'NULL'));
+--   END IF;
+--
+-- It fails closed: a missing meta_method row raises too. A NULL scope_type
+-- is read as 'portfolio', matching engine_scn1.in_scope.
+--
+-- WHY. Nothing read supported_scopes before this -- the column was
+-- advisory for all five scope types. The concrete harm was molecule_customer:
+-- engine_scn1.in_scope implements it, but three call sites pass NULL for the
+-- customer axis --
+--   proc_m5_entry_event  (market panel)
+--   proc_m8_cohort       (cohort panel)
+--   proc_metric_value    (second call site, the market_share branch)
+-- -- because their source tables have no customer column at all
+-- (gold_market_monthly, gold_dim_molecule). At a pair scope in_scope then
+-- evaluates `molecule = X AND customer = NULL` -> NULL -> IFNULL(.., FALSE),
+-- so every row is filtered out and the method returns an empty result
+-- instead of a refusal. Verified live:
+--   in_scope('molecule_customer','MOL-001|CUS-W1','MOL-001',NULL,..) = FALSE
+--   in_scope('molecule',         'MOL-001',       'MOL-001',NULL,..) = TRUE
+-- No agent or methods account had ever sent a pair scope -- all 14 jobs
+-- mentioning molecule_customer were ours -- so the guard regressed nothing.
+--
+-- VERIFICATION: probe run 'run-20261203-guardprobe' on proc_m4_pareto,
+-- FY 2026-04-01..2027-03-31, YoY.
+--   scope molecule_customer / 'MOL-001|CUS-W1'
+--       -> raised "M4 does not support scope_type molecule_customer"
+--       -> 0 rows written: the guard precedes the idempotency DELETE
+--   scope molecule / 'MOL-001'
+--       -> succeeded, 5 rows, 1 driver
+-- CLEANUP: run-20261203-guardprobe joins the deferred delete list with
+-- run-20261201-m2probe, run-20261201-valprobe, run-20261202-ppbasisprobe.
+--
+-- NOT COVERED by this guard, deliberately:
+--   proc_metric_value -- its defect is per-metric, not per-scope. VALUE is
+--     correct at a pair scope for sales metrics and empty for market_share.
+--     A scope-level guard cannot express that; it needs a metric-level rule.
+--   proc_m9_cost_fx -- its plant CTE reads gold_plant_monthly with no scope
+--     filter whatsoever (GROUP BY line_id, no in_scope), so absorption is
+--     portfolio-wide at every scope. The findings label themselves
+--     scope = 'portfolio' / 'line: SITE/LINE', so the output is honest, but
+--     declaring any narrower scope for M9 would not be.
+--   engine_scn1.tvf_base -- a TVF cannot RAISE. The 9 procedures guard
+--     before they call it.
+--
+-- STILL NOT DECLARED: molecule_customer is in no method's supported_scopes,
+-- so every method now refuses it cleanly. AI engineering asked for it after
+-- the PoC demo. When it lands it goes to M1, M3, M4, M7 and CHECKS only --
+-- the five that pass a real customer_id to in_scope.
+--
+--
+-- D. SECOND PASS, same day, after AI engineering's reply
+--
+-- D1. THE GUARD WAS DEAD CODE IN THREE PROCEDURES.
+-- The first patcher found the end of the DECLARE section by looking for a
+-- line ending in ';'. proc_m3_gtn, proc_m7_contract and proc_m9_cost_fx each
+-- end their DECLARE run with
+--     DECLARE hN_id STRING DEFAULT GENERATE_UUID();   -- trailing comment
+-- so the test failed, the accumulator kept reading, and the guard was
+-- inserted after the BR-34 RAISE -- inside a branch that already raises
+-- unconditionally. It could never fire. The symptom: M9 accepted a molecule
+-- scope while supported_scopes said portfolio only, and the stray second
+-- `END IF;` sat two lines below the guard's own.
+-- Fixed by stripping comments before the boundary test and lifting each
+-- guard out to directly after the real last DECLARE. The three corrected
+-- files in this folder are the redeployed versions. Verified: all nine
+-- guards are now preceded by a DECLARE line that ends in ';'.
+--
+-- D2. NEW allowed_dimensions GUARD in proc_metric_value.
+-- The supported_scopes guard is per-method; VALUE's defect is per-metric.
+-- VALUE is correct at a customer scope for sales metrics and empty for
+-- market_share, because gold_market_monthly has no customer column.
+-- meta_metric.allowed_dimensions already recorded this correctly --
+-- market_share is month/analysis_period/molecule_id -- and NO routine read
+-- the column. So the fix was the same shape as the first guard: map the
+-- scope type to its dimension column and require it. See
+-- proc_metric_value.sql, the second guard block.
+--
+-- D3. REGISTRY NARROWING that makes the guard bite -- in the sibling file
+-- 2026-12-03_ai_reply_fixes.sql. Every method had claimed all five scope
+-- types, so the guard never fired for the methods that needed it most:
+--   M5, M8 -> ['portfolio','molecule','segment']   (NULL customer axis)
+--   M9     -> ['portfolio']                        (no scope filter at all)
+-- That file also rewords R6 for parent credit and adds R3's families list.
+--
+-- VERIFICATION, full matrix, probe run 'run-20261203-guardprobe':
+--   M9    molecule                 -> refused, "M9 does not support scope_type molecule"
+--   M9    portfolio                -> ran
+--   M5    customer                 -> refused
+--   M5    molecule                 -> ran
+--   M3    customer                 -> ran
+--   M7    customer                 -> ran
+--   VALUE market_share / customer  -> refused, "Metric market_share has no customer dimension"
+--   VALUE market_share / molecule  -> ran
+--   VALUE net_sales   / customer   -> ran
+-- gold authorization re-read after every deploy: 17 entries / 13 routines.

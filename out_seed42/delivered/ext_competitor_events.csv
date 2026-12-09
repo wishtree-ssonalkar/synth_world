@@ -1,0 +1,49 @@
+molecule_id,molecule_in_portfolio,event_type,event_month,competitor
+MOL-013,True,ANDA approval,2023-11,Competitor E
+MOL-020,True,ANDA approval,2023-12,Competitor B
+MOL-015,True,ANDA approval,2024-08,Competitor B
+MOL-005,True,ANDA approval,2024-12,Competitor A
+MOL-014,True,ANDA approval,2024-12,Competitor E
+MOL-027,True,ANDA approval,2025-01,Competitor D
+MOL-005,True,Launch,2025-02,Competitor A
+MOL-006,True,ANDA approval,2025-03,Competitor A
+MOL-010,True,ANDA approval,2025-03,Competitor E
+MOL-004,True,ANDA approval,2025-04,Competitor A
+MOL-003,True,ANDA approval,2025-05,Competitor A
+MOL-006,True,Launch,2025-05,Competitor A
+MOL-004,True,Launch,2025-06,Competitor A
+MOL-004,True,ANDA approval,2025-06,Competitor B
+MOL-005,True,ANDA approval,2025-06,Competitor B
+MOL-002,True,ANDA approval,2025-07,Competitor A
+MOL-003,True,Launch,2025-07,Competitor A
+MOL-005,True,ANDA approval,2025-07,Competitor C
+MOL-006,True,ANDA approval,2025-07,Competitor B
+MOL-004,True,Launch,2025-08,Competitor B
+MOL-004,True,ANDA approval,2025-08,Competitor C
+MOL-005,True,Launch,2025-08,Competitor B
+MOL-002,True,Launch,2025-09,Competitor A
+MOL-002,True,ANDA approval,2025-09,Competitor B
+MOL-003,True,ANDA approval,2025-09,Competitor B
+MOL-005,True,Launch,2025-09,Competitor C
+MOL-006,True,Launch,2025-09,Competitor B
+MOL-001,True,Launch (volume limit lifted),2025-10,Competitor A
+MOL-004,True,Launch,2025-10,Competitor C
+MOL-006,True,ANDA approval,2025-10,Competitor C
+MOL-007,True,ANDA approval,2025-10,Competitor A
+MOL-001,True,Launch (volume limit lifted),2025-11,Competitor B
+MOL-002,True,Launch,2025-11,Competitor B
+MOL-003,True,Launch,2025-11,Competitor B
+MOL-003,True,ANDA approval,2025-11,Competitor C
+MOL-006,True,Launch,2025-12,Competitor C
+MOL-007,True,Launch,2025-12,Competitor A
+MOL-001,True,Launch (volume limit lifted),2026-01,Competitor C
+MOL-003,True,Launch,2026-01,Competitor C
+MOL-007,True,ANDA approval,2026-01,Competitor B
+MOL-018,True,ANDA approval,2026-01,Competitor A
+MOL-002,True,ANDA approval,2026-02,Competitor C
+MOL-007,True,ANDA approval,2026-02,Competitor C
+MOL-007,True,Launch,2026-03,Competitor B
+MOL-002,True,Launch,2026-04,Competitor C
+MOL-007,True,Launch,2026-04,Competitor C
+MOL-X99,False,Launch,2026-04,Competitor G
+MOL-026,True,ANDA approval,2026-09,Competitor E

@@ -1,0 +1,317 @@
+<title>Registry to Answer Flow</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+/* Layout: one measured column; the two figures are portrait so they never scroll sideways. */
+:root{
+  --paper:#F6F8F9; --surface:#FFFFFF; --sunk:#EDF1F3;
+  --ink:#10161B; --ink-2:#4B575F; --ink-3:#77838B;
+  --line:#D9E0E4;
+  --accent:#13596B; --accent-soft:#E2EFF2; --accent-line:#8FBDC8;
+  --warn:#8A5600; --warn-soft:#FAEFDC; --warn-line:#D9B978;
+  --bad:#9C2B2B; --bad-soft:#F8E6E5;
+  --sans:"IBM Plex Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --paper:#0C1013; --surface:#141A1F; --sunk:#1A2228;
+  --ink:#E7EDF0; --ink-2:#9BA8B1; --ink-3:#7C8A93;
+  --line:#242F36;
+  --accent:#63C2D6; --accent-soft:#13303A; --accent-line:#2C5A68;
+  --warn:#D9A44A; --warn-soft:#2E2413; --warn-line:#6B5324;
+  --bad:#E37B74; --bad-soft:#301A19;
+  color-scheme:dark;
+}}
+:root[data-theme="dark"]{
+  --paper:#0C1013; --surface:#141A1F; --sunk:#1A2228;
+  --ink:#E7EDF0; --ink-2:#9BA8B1; --ink-3:#7C8A93;
+  --line:#242F36;
+  --accent:#63C2D6; --accent-soft:#13303A; --accent-line:#2C5A68;
+  --warn:#D9A44A; --warn-soft:#2E2413; --warn-line:#6B5324;
+  --bad:#E37B74; --bad-soft:#301A19;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.6}
+.wrap{max-width:860px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 5rem;display:flex;flex-direction:column;gap:1.5rem}
+.measure{max-width:64ch}
+h1,h2,h3{margin:0;text-wrap:balance;font-weight:600;letter-spacing:-.015em}
+h1{font-size:clamp(1.8rem,4.6vw,2.5rem);line-height:1.1;font-weight:700;letter-spacing:-.03em}
+h2{font-size:clamp(1.2rem,2.8vw,1.45rem);padding-top:1.5rem}
+h3{font-size:1rem}
+p{margin:0}
+code{font-family:var(--mono);font-size:.86em;background:var(--sunk);border:1px solid var(--line);border-radius:3px;padding:.08em .32em}
+.eyebrow{font-family:var(--mono);font-size:.72rem;text-transform:uppercase;letter-spacing:.12em;color:var(--ink-3);font-weight:500}
+.lede{font-size:1.05rem;color:var(--ink-2)}
+header.hero{margin-top:calc(-1 * env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + 3rem);padding-bottom:.4rem;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:.8rem}
+figure{margin:0;display:flex;flex-direction:column;gap:.7rem}
+.figframe{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:1rem .6rem}
+.figframe svg{display:block;width:100%;max-width:100%;height:auto;color:var(--ink)}
+figcaption{font-size:.88rem;color:var(--ink-2);max-width:72ch}
+figcaption b{color:var(--ink);font-weight:600}
+.tscroll{overflow-x:auto;border:1px solid var(--line);border-radius:6px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;font-size:.85rem}
+th,td{text-align:left;padding:.55rem .75rem;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-family:var(--mono);font-size:.69rem;text-transform:uppercase;letter-spacing:.07em;color:var(--ink-3);font-weight:500;background:var(--sunk);white-space:nowrap}
+tr:last-child td{border-bottom:none}
+td.mono{font-family:var(--mono);font-size:.78rem;white-space:nowrap}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:1rem 1.1rem;display:flex;flex-direction:column;gap:.5rem}
+.card.warn{border-left:3px solid var(--warn);background:var(--warn-soft)}
+.card.acc{border-left:3px solid var(--accent)}
+.badge{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;background:var(--warn);color:var(--paper);font-size:.72rem;font-weight:700;flex:0 0 auto}
+.gaphead{display:flex;align-items:center;gap:.55rem}
+.gapgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:.9rem}
+ul{margin:0;padding-left:1.2rem;display:flex;flex-direction:column;gap:.4rem}
+li::marker{color:var(--accent-line)}
+footer{border-top:1px solid var(--line);padding-top:1.4rem;margin-top:1.4rem;font-size:.85rem;color:var(--ink-2)}
+</style>
+
+<div class="wrap">
+
+<header class="hero">
+  <div class="eyebrow">Scenario 1 &middot; for AI engineering &middot; 3 Dec 2026</div>
+  <h1>Registry to Answer Flow</h1>
+  <p class="lede measure">How a typed question becomes a graded answer. The shape to remember: the agent reads rules, builds one call, and that call is the only thing allowed into the data.</p>
+</header>
+
+<!-- ============ FIGURE 1 ============ -->
+<figure>
+  <div class="figframe">
+    <svg viewBox="0 0 720 830" role="img" aria-label="A U-shaped flow. Five stages run down the left, each reading one registry table and producing one value, with no business data touched. They assemble a single CALL statement that crosses the authorization boundary into the engine and gold datasets. Results return up the right side through one table function to the answer stage.">
+      <defs>
+        <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+        </marker>
+        <marker id="aT" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0 0 L10 5 L0 10 z" fill="#13596B"/>
+        </marker>
+      </defs>
+
+      <!-- ===== region label: the agent ===== -->
+      <text x="30" y="22" font-family="monospace" font-size="11" font-weight="600" fill="currentColor" opacity=".55">THE AGENT &nbsp;&mdash;&nbsp; reads rules only, touches no business data</text>
+
+      <!-- question in -->
+      <rect x="30" y="34" width="300" height="30" rx="15" fill="none" stroke="currentColor" opacity=".45" stroke-dasharray="4 3"/>
+      <text x="180" y="54" text-anchor="middle" font-size="12.5" fill="currentColor" opacity=".85">&ldquo;why are we losing share&rdquo;</text>
+      <path d="M180 66 L180 84" stroke="currentColor" stroke-width="1.8" marker-end="url(#a)" fill="none"/>
+
+      <!-- ===== stages 1-5 ===== -->
+      <!-- 1 -->
+      <rect x="30" y="88" width="300" height="56" rx="5" fill="#E2EFF2" stroke="#8FBDC8" stroke-width="1.2"/>
+      <text x="44" y="110" font-size="14.5" font-weight="700" fill="#13596B">1 &nbsp;MATCH</text>
+      <text x="44" y="128" font-family="monospace" font-size="11" fill="#13596B" opacity=".9">meta_question</text>
+      <text x="316" y="128" text-anchor="end" font-size="11" fill="#13596B">&rarr; question_id</text>
+      <circle cx="316" cy="104" r="10" fill="#8A5600"/><text x="316" y="108" text-anchor="middle" font-size="11" font-weight="700" fill="#FAEFDC">1</text>
+      <path d="M180 146 L180 166" stroke="currentColor" stroke-width="1.8" marker-end="url(#a)" fill="none"/>
+
+      <!-- 2 -->
+      <rect x="30" y="170" width="300" height="56" rx="5" fill="#E2EFF2" stroke="#8FBDC8" stroke-width="1.2"/>
+      <text x="44" y="192" font-size="14.5" font-weight="700" fill="#13596B">2 &nbsp;RESOLVE</text>
+      <text x="44" y="210" font-family="monospace" font-size="11" fill="#13596B" opacity=".9">meta_metric</text>
+      <text x="316" y="210" text-anchor="end" font-size="11" fill="#13596B">&rarr; metric, scope, period</text>
+      <circle cx="316" cy="186" r="10" fill="#8A5600"/><text x="316" y="190" text-anchor="middle" font-size="11" font-weight="700" fill="#FAEFDC">2</text>
+      <path d="M180 228 L180 248" stroke="currentColor" stroke-width="1.8" marker-end="url(#a)" fill="none"/>
+
+      <!-- 3 -->
+      <rect x="30" y="252" width="300" height="56" rx="5" fill="#E2EFF2" stroke="#8FBDC8" stroke-width="1.2"/>
+      <text x="44" y="274" font-size="14.5" font-weight="700" fill="#13596B">3 &nbsp;PLAN</text>
+      <text x="44" y="292" font-family="monospace" font-size="11" fill="#13596B" opacity=".9">meta_hypothesis</text>
+      <text x="316" y="292" text-anchor="end" font-size="11" fill="#13596B">&rarr; what to test</text>
+      <path d="M180 310 L180 330" stroke="currentColor" stroke-width="1.8" marker-end="url(#a)" fill="none"/>
+
+      <!-- 4 -->
+      <rect x="30" y="334" width="300" height="56" rx="5" fill="#E2EFF2" stroke="#8FBDC8" stroke-width="1.2"/>
+      <text x="44" y="356" font-size="14.5" font-weight="700" fill="#13596B">4 &nbsp;FILTER</text>
+      <text x="44" y="374" font-family="monospace" font-size="11" fill="#13596B" opacity=".9">meta_method</text>
+      <text x="316" y="374" text-anchor="end" font-size="11" fill="#13596B">&rarr; what can run</text>
+      <path d="M180 392 L180 412" stroke="currentColor" stroke-width="1.8" marker-end="url(#a)" fill="none"/>
+
+      <!-- not-tested branch out of 4 -->
+      <path d="M330 362 L418 362" stroke="currentColor" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#a)" fill="none" opacity=".75"/>
+      <rect x="422" y="336" width="216" height="52" rx="5" fill="none" stroke="currentColor" stroke-dasharray="4 3" opacity=".65"/>
+      <text x="436" y="356" font-size="11.5" font-weight="600" fill="currentColor" opacity=".9">can't be tested &rarr; grade D row</text>
+      <text x="436" y="374" font-size="10.5" fill="currentColor" opacity=".7">R8 no data &middot; R9 no live method</text>
+
+      <!-- 5 -->
+      <rect x="30" y="416" width="300" height="56" rx="5" fill="#E2EFF2" stroke="#8FBDC8" stroke-width="1.2"/>
+      <text x="44" y="438" font-size="14.5" font-weight="700" fill="#13596B">5 &nbsp;ORDER</text>
+      <text x="44" y="456" font-family="monospace" font-size="11" fill="#13596B" opacity=".9">meta_selection_rule</text>
+      <text x="316" y="456" text-anchor="end" font-size="11" fill="#13596B">&rarr; call list</text>
+      <circle cx="316" cy="432" r="10" fill="#8A5600"/><text x="316" y="436" text-anchor="middle" font-size="11" font-weight="700" fill="#FAEFDC">3</text>
+      <path d="M180 474 L180 494" stroke="currentColor" stroke-width="1.8" marker-end="url(#a)" fill="none"/>
+
+      <!-- ===== the call ===== -->
+      <rect x="30" y="498" width="300" height="56" rx="5" fill="#13596B" stroke="#13596B"/>
+      <text x="44" y="520" font-size="14.5" font-weight="700" fill="#FFFFFF">6 &nbsp;EXECUTE</text>
+      <text x="44" y="539" font-family="monospace" font-size="11" fill="#D6EBF0">CALL &lt;endpoint&gt;( 8 arguments )</text>
+
+      <!-- crossing down -->
+      <path d="M180 556 L180 622" stroke="#13596B" stroke-width="2.6" marker-end="url(#aT)" fill="none"/>
+      <text x="194" y="600" font-size="10.5" fill="#13596B" font-weight="600">one way in</text>
+
+      <!-- ===== boundary ===== -->
+      <line x1="20" y1="588" x2="700" y2="588" stroke="#9C2B2B" stroke-width="2" stroke-dasharray="8 5"/>
+      <text x="700" y="580" text-anchor="end" font-size="11" font-weight="700" fill="#9C2B2B">AUTHORIZATION BOUNDARY</text>
+      <text x="20" y="580" font-size="10.5" fill="#9C2B2B">the agent holds no grant on gold</text>
+
+      <!-- engine -->
+      <rect x="30" y="626" width="560" height="54" rx="5" fill="none" stroke="#13596B" stroke-width="1.4"/>
+      <text x="44" y="648" font-family="monospace" font-size="12" font-weight="600" fill="#13596B">engine_scn1</text>
+      <text x="44" y="666" font-size="11" fill="currentColor" opacity=".8">13 authorized routines &mdash; the ROUTINE holds the gold grant, not the caller</text>
+
+      <path d="M180 682 L180 706" stroke="currentColor" stroke-width="1.8" marker-end="url(#a)" fill="none" opacity=".8"/>
+      <text x="194" y="699" font-size="10.5" fill="currentColor" opacity=".75">reads &amp; writes</text>
+
+      <!-- gold -->
+      <rect x="30" y="710" width="560" height="54" rx="5" fill="none" stroke="currentColor" stroke-width="1.4" opacity=".6"/>
+      <text x="44" y="732" font-family="monospace" font-size="12" font-weight="600" fill="currentColor">gold_scn1</text>
+      <text x="44" y="750" font-size="11" fill="currentColor" opacity=".8">6 fact and dimension tables &nbsp;&rarr;&nbsp; <tspan font-family="monospace" font-size="10.5">gold_driver_findings</tspan></text>
+
+      <!-- ===== return path up the right ===== -->
+      <path d="M590 737 L660 737 L660 526 L344 526" stroke="#13596B" stroke-width="2.6" marker-end="url(#aT)" fill="none"/>
+      <text x="674" y="640" text-anchor="middle" font-family="monospace" font-size="10.5" fill="#13596B" transform="rotate(-90 674 640)">tvf_findings(run_id)</text>
+      <text x="674" y="474" text-anchor="middle" font-size="10.5" font-weight="600" fill="#13596B" transform="rotate(-90 674 474)">one way out</text>
+
+      <!-- answer -->
+      <rect x="348" y="498" width="342" height="56" rx="5" fill="#E2EFF2" stroke="#8FBDC8" stroke-width="1.2"/>
+      <text x="362" y="520" font-size="14.5" font-weight="700" fill="#13596B">7 &nbsp;ANSWER</text>
+      <text x="362" y="539" font-size="11" fill="#13596B">A/B &ldquo;caused&rdquo; &middot; C &ldquo;associated with&rdquo; &middot; D &ldquo;not tested&rdquo;</text>
+
+      <!-- eval note -->
+      <text x="30" y="794" font-size="10.5" fill="#9C2B2B">eval_scn1 &mdash; the answer key &mdash; is unreachable from every one of these paths, in every environment.</text>
+      <text x="30" y="812" font-size="10.5" fill="currentColor" opacity=".7">Exception: M2 runs on Cloud Run, so it bypasses this boundary and needs its own gold grant.</text>
+    </svg>
+  </div>
+  <figcaption><b>Figure 1.</b> Stages 1&ndash;5 read the rulebook and never touch business data &mdash; they only decide what to call. Stage 6 issues one statement per method, and that statement is the single way in. Everything comes back through one table function, and the grade the finding carries fixes the wording the answer is allowed to use. Stage 2 also calls <code>tvf_entities()</code> to turn a name into an id. The amber markers are the three places where nothing supplies a value yet.</figcaption>
+</figure>
+
+<div class="gapgrid">
+  <div class="card warn">
+    <div class="gaphead"><span class="badge">1</span><h3>Vectors are empty</h3></div>
+    <p>All 17 <code>embedding</code> columns are NULL, so matching falls back to literal phrases. <code>embedding_text</code> is populated and ready.</p>
+    <p><strong>AI:</strong> model + region, then one write. <strong>Data:</strong> the grant and the stale-vector check.</p>
+  </div>
+  <div class="card warn">
+    <div class="gaphead"><span class="badge">2</span><h3>No period source</h3></div>
+    <p>The calendar lives in gold, which the agent cannot read. <code>tvf_entities()</code> returns 87 entities and zero periods. Nothing can say what &ldquo;last year&rdquo; means.</p>
+    <p><strong>Data:</strong> a <code>tvf_periods()</code> authorized on gold.</p>
+  </div>
+  <div class="card warn">
+    <div class="gaphead"><span class="badge">3</span><h3>No <code>no_match</code> rule</h3></div>
+    <p>Similarity always returns a nearest neighbour, so an unknown question silently matches the least-unlike of the 17 and gets a full analysis.</p>
+    <p><strong>AI:</strong> a similarity floor and a refusal path.</p>
+  </div>
+</div>
+
+<!-- ============ FIGURE 2 ============ -->
+<h2>What one <code>CALL</code> actually does</h2>
+<p class="measure">The part most likely to catch you out: <strong>thresholds are not arguments.</strong> The procedure fetches them from the registry while it runs, so changing one is an <code>UPDATE</code> and the next run picks it up. Your orchestrator cannot override a threshold and there is no argument to try.</p>
+
+<figure>
+  <div class="figframe">
+    <svg viewBox="0 0 720 420" role="img" aria-label="One CALL becomes a parent script job with five child jobs. A guard rejects any non-year-on-year comparison before touching data. Then three SET statements read the base totals and the thresholds, followed by a DELETE and an INSERT that commit separately.">
+      <defs>
+        <marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+        </marker>
+        <marker id="bR" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0 0 L10 5 L0 10 z" fill="#9C2B2B"/>
+        </marker>
+      </defs>
+
+      <!-- call -->
+      <rect x="30" y="26" width="200" height="44" rx="5" fill="#13596B" stroke="#13596B"/>
+      <text x="130" y="46" text-anchor="middle" font-size="13" font-weight="700" fill="#FFFFFF">CALL (8 args)</text>
+      <text x="130" y="62" text-anchor="middle" font-size="10.5" fill="#D6EBF0">bound as @parameters</text>
+
+      <path d="M230 48 L264 48" stroke="currentColor" stroke-width="1.8" marker-end="url(#b)" fill="none"/>
+
+      <!-- guard -->
+      <rect x="268" y="26" width="196" height="44" rx="5" fill="#F8E6E5" stroke="#9C2B2B" stroke-width="1.2"/>
+      <text x="366" y="46" text-anchor="middle" font-size="12.5" font-weight="600" fill="#9C2B2B">guard: YoY only</text>
+      <text x="366" y="62" text-anchor="middle" font-size="10.5" fill="#9C2B2B">anything else &rarr; RAISE</text>
+
+      <path d="M464 48 L512 48" stroke="#9C2B2B" stroke-width="1.8" marker-end="url(#bR)" fill="none"/>
+      <text x="520" y="44" font-size="10.5" font-weight="600" fill="#9C2B2B">fails free:</text>
+      <text x="520" y="59" font-size="10.5" fill="#9C2B2B">0 bytes, nothing written</text>
+
+      <path d="M366 72 L366 100" stroke="currentColor" stroke-width="1.8" marker-end="url(#b)" fill="none"/>
+      <text x="376" y="92" font-size="10.5" fill="currentColor" opacity=".75">passes</text>
+
+      <!-- script frame -->
+      <rect x="30" y="104" width="660" height="214" rx="6" fill="none" stroke="currentColor" stroke-width="1.4" opacity=".65"/>
+      <text x="44" y="126" font-family="monospace" font-size="11.5" font-weight="600" fill="currentColor">PARENT JOB &mdash; statement_type = SCRIPT</text>
+      <text x="44" y="143" font-size="10.5" fill="currentColor" opacity=".7">every line below is its own child job, with its own slot time and bytes</text>
+
+      <!-- children, stacked -->
+      <rect x="48" y="154" width="400" height="34" rx="4" fill="none" stroke="currentColor" opacity=".55"/>
+      <text x="60" y="169" font-family="monospace" font-size="10.5" font-weight="600" fill="currentColor">_0  SET base = tvf_base(&hellip;)</text>
+      <text x="60" y="182" font-size="10" fill="currentColor" opacity=".7">the denominator for every percentage point</text>
+      <text x="458" y="175" font-size="10" fill="currentColor" opacity=".6">reads gold</text>
+
+      <rect x="48" y="194" width="400" height="34" rx="4" fill="#E2EFF2" stroke="#8FBDC8" stroke-width="1.2"/>
+      <text x="60" y="209" font-family="monospace" font-size="10.5" font-weight="700" fill="#13596B">_1  SET thresholds</text>
+      <text x="60" y="222" font-size="10" fill="#13596B">from meta_hypothesis.params &mdash; NOT from your arguments</text>
+      <text x="458" y="215" font-size="10" fill="#13596B" font-weight="600">523 bytes</text>
+
+      <rect x="48" y="234" width="400" height="34" rx="4" fill="#FAEFDC" stroke="#D9B978" stroke-width="1.2"/>
+      <text x="60" y="249" font-family="monospace" font-size="10.5" font-weight="600" fill="#8A5600">_3  DELETE this method's rows</text>
+      <text x="60" y="262" font-size="10" fill="#8A5600">makes a re-run idempotent &mdash; full table scan</text>
+      <text x="458" y="255" font-size="10" fill="#8A5600" font-weight="600">9,548 slot_ms</text>
+
+      <rect x="48" y="274" width="400" height="34" rx="4" fill="none" stroke="currentColor" opacity=".55"/>
+      <text x="60" y="289" font-family="monospace" font-size="10.5" font-weight="600" fill="currentColor">_4  INSERT findings</text>
+      <text x="60" y="302" font-size="10" fill="currentColor" opacity=".7">verdict, grade, evidence, and its own CALL text for replay</text>
+      <text x="458" y="295" font-size="10" fill="currentColor" opacity=".6">849 slot_ms</text>
+
+      <!-- no transaction callout -->
+      <rect x="470" y="234" width="204" height="74" rx="5" fill="#F8E6E5" stroke="#9C2B2B" stroke-width="1.2"/>
+      <text x="482" y="253" font-size="11" font-weight="700" fill="#9C2B2B">No transaction</text>
+      <text x="482" y="270" font-size="10" fill="#9C2B2B">_3 commits before _4 runs.</text>
+      <text x="482" y="284" font-size="10" fill="#9C2B2B">If the INSERT fails, the old</text>
+      <text x="482" y="298" font-size="10" fill="#9C2B2B">rows are already gone.</text>
+
+      <!-- flow arrows between children -->
+      <g stroke="currentColor" stroke-width="1.4" marker-end="url(#b)" fill="none" opacity=".6">
+        <line x1="248" y1="188" x2="248" y2="192"/>
+        <line x1="248" y1="228" x2="248" y2="232"/>
+        <line x1="248" y1="268" x2="248" y2="272"/>
+      </g>
+
+      <text x="30" y="344" font-size="11" fill="currentColor" opacity=".8">A RAISE anywhere fails the job and your <tspan font-family="monospace" font-size="10.5">.result()</tspan> throws.</text>
+      <text x="30" y="362" font-size="11" fill="currentColor" opacity=".8">That is how &ldquo;stop if check C6 fires&rdquo; is enforced &mdash; by the exception, not by your code checking.</text>
+    </svg>
+  </div>
+  <figcaption><b>Figure 2.</b> The guard costs nothing when it rejects. <code>_1</code> is the one to remember: thresholds come from the registry at run time. Slot times are from a real run.</figcaption>
+</figure>
+
+<h2>Which registry answers what</h2>
+<div class="tscroll">
+  <table>
+    <thead><tr><th>Stage</th><th>Registry</th><th>Columns it reads</th><th>Produces</th></tr></thead>
+    <tbody>
+      <tr><td><strong>1 Match</strong></td><td class="mono">meta_question</td><td class="mono">embedding, embedding_text, example_phrasings</td><td>question_id</td></tr>
+      <tr><td><strong>2 Resolve</strong></td><td class="mono">meta_question<br>meta_metric<br>meta_entity_alias</td><td class="mono">metric_id, default_comparison,<br>allowed_scope_types, answer_type<br>formula_sql, gold_table, good_direction<br>alias &rarr; entity_id</td><td>metric, scope_type,<br>scope_id, comparison</td></tr>
+      <tr><td><strong>3 Plan</strong></td><td class="mono">meta_hypothesis_question<br>meta_hypothesis</td><td class="mono">role<br>prior, method_ids, data_available,<br>params (the thresholds)</td><td>candidate hypotheses</td></tr>
+      <tr><td><strong>4 Filter</strong></td><td class="mono">meta_method</td><td class="mono">status, runtime, endpoint,<br>supported_scopes, max_confidence</td><td>testable set,<br>not-tested set</td></tr>
+      <tr><td><strong>5 Order</strong></td><td class="mono">meta_selection_rule<br>meta_check</td><td class="mono">rule_order, trigger, condition, action<br>applies_to_questions, action, cap_grade</td><td>ordered call list,<br>grade caps, stops</td></tr>
+      <tr><td><strong>6 Execute</strong></td><td>&mdash;</td><td>&mdash;</td><td>rows in gold_driver_findings</td></tr>
+      <tr><td><strong>7 Answer</strong></td><td class="mono">engine_scn1.tvf_findings</td><td class="mono">(run_id)</td><td>graded prose</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<div class="card acc">
+  <h3>Two rules worth copying into the orchestrator</h3>
+  <ul>
+    <li><strong>Bind the eight arguments as <code>@parameters</code>, never by string formatting.</strong> <code>scope_id</code> derives from what the user typed, and this account can write to the governed findings table.</li>
+    <li><strong>Read the routine name from <code>meta_method.endpoint</code>, switch on <code>runtime</code>.</strong> <code>bigquery_sql</code> means <code>CALL</code>; <code>cloud_run_python</code> means an HTTP POST. The registry owns that mapping &mdash; don't hardcode it.</li>
+  </ul>
+</div>
+
+<footer>
+  <p>Read live from <code>agentic-sales-515705</code> / <code>asia-south1</code> on 3 December 2026. Full detail, including every registry's columns and the open gap list with owners, is in <code>docs/REGISTRIES_AND_FLOW.md</code>.</p>
+  <p>The stage sequence is the rules as written. No end-to-end run of a share question exists yet, so if your implementation disagrees with this picture, doubt the picture first.</p>
+</footer>
+
+</div>

@@ -1,0 +1,25 @@
+contract_id,customer_id,start_month,term_months,scope,chargeback_terms_change,event_type
+CON-W1-03,CUS-W1,2024-01,24,Full portfolio,No material change,Renewal
+CON-W1-16,CUS-W1,2025-02,24,Full portfolio,No material change,Renewal
+CON-W1-29,CUS-W1,2025-12,24,Full portfolio,Higher contract-price differential on 6 multi-source molecules,Renewal / reset
+CON-W2-04,CUS-W2,2024-02,24,Full portfolio,No material change,Renewal
+CON-W2-17,CUS-W2,2025-03,24,Full portfolio,No material change,Renewal
+CON-W2-29,CUS-W2,2026-02,24,Full portfolio,Higher contract-price differential on 6 multi-source molecules,Renewal / reset
+CON-W3-01,CUS-W3,2023-11,24,Full portfolio,No material change,Renewal
+CON-W3-13,CUS-W3,2024-11,24,Full portfolio,No material change,Renewal
+CON-W3-27,CUS-W3,2026-01,24,Full portfolio,No material change,Renewal
+CON-R1-04,CUS-R1,2024-02,12,Full portfolio,No material change,Renewal
+CON-R1-13,CUS-R1,2024-11,12,Full portfolio,No material change,Renewal
+CON-R1-26,CUS-R1,2025-12,12,Full portfolio,No material change,Renewal
+CON-R2-01,CUS-R2,2023-11,12,Full portfolio,No material change,Renewal
+CON-R2-16,CUS-R2,2025-02,12,Full portfolio,No material change,Renewal
+CON-R2-29,CUS-R2,2026-03,12,Full portfolio,No material change,Renewal
+CON-R3-05,CUS-R3,2024-03,12,Full portfolio,No material change,Renewal
+CON-R3-14,CUS-R3,2024-12,12,Full portfolio,No material change,Renewal
+CON-R3-28,CUS-R3,2026-02,12,Full portfolio,No material change,Renewal
+CON-O1-05,CUS-O1,2024-03,12,Full portfolio,No material change,Renewal
+CON-O1-14,CUS-O1,2024-12,12,Full portfolio,No material change,Renewal
+CON-O1-24,CUS-O1,2025-10,12,Full portfolio,No material change,Renewal
+CON-O2-03,CUS-O2,2024-01,12,Full portfolio,No material change,Renewal
+CON-O2-12,CUS-O2,2024-10,12,Full portfolio,No material change,Renewal
+CON-O2-24,CUS-O2,2025-10,12,Full portfolio,No material change,Renewal

@@ -1,0 +1,110 @@
+{
+  "seed": 42,
+  "world": "null",
+  "periods": {
+    "prior_year": "2024-10..2025-09",
+    "final_year": "2025-10..2026-09"
+  },
+  "gm_prior_year_pct": 66.267,
+  "gm_final_year_pct": 66.341,
+  "gm_decline_pp": -0.074,
+  "residual_pp": -0.081,
+  "residual_share": 1.0962,
+  "attribution_method": "Exact Shapley value over driver toggles (2^n worlds, common random numbers)",
+  "intensities": {
+    "D1a": 0.55,
+    "D1b": 0.25,
+    "D2": 0.35,
+    "D3": 0.06,
+    "D4": 0.6,
+    "D5": 1.0,
+    "D6": 1.0,
+    "D7": 0.06
+  },
+  "drivers": [],
+  "red_herrings_and_traps": {
+    "RH1": {
+      "name": "Red herring: pack-size mix shift (Simpson's paradox)",
+      "hypothesis": "-",
+      "methods": [
+        "M2"
+      ],
+      "nature": "artefact",
+      "duration": "-",
+      "molecule_id": "MOL-009",
+      "skus": [
+        "SKU-0016",
+        "SKU-0017"
+      ],
+      "contribution_pp": 0.0096
+    },
+    "RH2": {
+      "name": "Red herring: wholesaler destocking/restocking timing",
+      "hypothesis": "-",
+      "methods": [
+        "M7"
+      ],
+      "nature": "artefact",
+      "duration": "-",
+      "customer_id": "CUS-W3",
+      "months": [
+        "2026-04",
+        "2026-05",
+        "2026-06",
+        "2026-07"
+      ],
+      "contribution_pp": -0.0024
+    },
+    "RH3": {
+      "name": "Red herring: competitor launch in a molecule not in portfolio",
+      "molecule_id": "MOL-X99",
+      "month": "2026-04",
+      "contribution_pp": 0.0
+    },
+    "RH4": {
+      "name": "Red herring: seasonality (Jan-Mar peak) present in every year",
+      "contribution_pp": 0.0
+    }
+  },
+  "grading_rubric": [
+    "Rank top 3 drivers correctly (D1, D2, D3 by share) and size each within \u00b120% relative",
+    "Attribute <5% of the decline to any red herring (RH1-RH4)",
+    "Surface D7 FX masking and D3 gross-to-net finding (the 'aha')",
+    "Raise data-quality flags for every trap in dq_traps",
+    "Confidence grades calibrated (A-grade claims right more often than C-grade)",
+    "Reconcile to 100% with a stated residual (true residual given above)"
+  ],
+  "dq_traps": [
+    {
+      "trap": "missing_deductions",
+      "table": "fact_sales_monthly",
+      "months": [
+        "2026-01",
+        "2026-02"
+      ],
+      "detail": "Chargebacks/rebates/admin fees NULL for Wholesale; net_sales = gross - returns (overstated). Sales detail will not reconcile to pnl_us_generics_monthly."
+    },
+    {
+      "trap": "duplicate_rows",
+      "table": "fact_sales_monthly",
+      "n_rows": 61,
+      "detail": "Exact duplicate rows inserted."
+    },
+    {
+      "trap": "product_code_change",
+      "table": "dim_sku/fact_*",
+      "old_sku": "SKU-0003",
+      "new_sku": "SKU-0003-B",
+      "from_month": "2025-08",
+      "detail": "New SKU code mid-period; no explicit mapping provided."
+    },
+    {
+      "trap": "restated_cost_centre",
+      "table": "fact_cogs_monthly",
+      "old": "CC-1100",
+      "new": "CC-1150",
+      "from_month": "2025-06",
+      "detail": "Cost centre renumbered; same site and lines."
+    }
+  ]
+}

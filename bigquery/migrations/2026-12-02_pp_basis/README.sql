@@ -1,0 +1,60 @@
+-- Scenario 1 migration: evidence.pp_basis, applied 2 Dec 2026 to agentic-sales-515705
+-- Reply-2 item 1. Deployed ahead of its 4 Dec date.
+--
+-- WHY: M2's contribution_pp is exact GM points; the SQL procedures' contribution_pp is
+-- a percentage of comparison net sales. Both land in the same drivers[] array in the API
+-- response, and nothing stopped a future change from adding them together. So every row
+-- now declares its own basis.
+--
+--   M2                               -> evidence.pp_basis = 'exact_gm_points'   (AI engineering, still open)
+--   M1, M3, M4, M5, M7, M8, M9       -> evidence.pp_basis = 'pct_of_comparison_net_sales'  (this migration)
+--
+-- WHAT CHANGED: in each procedure, every
+--     TO_JSON(STRUCT(
+-- became
+--     TO_JSON(STRUCT('pct_of_comparison_net_sales' AS pp_basis,
+-- and the header became CREATE OR REPLACE PROCEDURE. Nothing else. Verified by diffing each
+-- file against the previous live DDL: exactly 2 diff lines per struct, no other line touched.
+--
+--   proc_m1_reconcile    2 structs
+--   proc_m3_gtn          3
+--   proc_m4_pareto       1
+--   proc_m5_entry_event  1
+--   proc_m7_contract     2
+--   proc_m8_cohort       1
+--   proc_m9_cost_fx      3
+--                       --
+--                       13
+--
+-- The seven .sql files in this folder are the exact DDL deployed. Replay with:
+--   for f in proc_*.sql; do bq query --use_legacy_sql=false < "$f"; done
+--
+-- AUTHORIZATION, the thing worth checking after item 15:
+-- We used CREATE OR REPLACE, not DROP + CREATE. A routine replaced in place keeps its
+-- entry in gold_scn1's access list, because the entry is keyed on the routine id.
+-- CORRECTION (3 Dec 2026): the mechanism above is right -- re-verified by replacing nine
+-- procedures on 3 Dec with all 13 grants intact -- but the numbers that stood here were
+-- wrong. 2026-12-02_gold_access_before.json in this directory records 12 authorized
+-- routines and 16 access entries, not 13 and 17. And on 3 Dec the live dataset held only
+-- 6 routines / 10 entries: the seven method procedures were absent. The access list was
+-- never re-read after this migration, so "13 after" was asserted, not measured. The cause
+-- of the loss is not this migration; see 2026-12-03_supported_scopes_guard.sql.
+-- Had we dropped and recreated, all seven would have silently lost gold access and every
+-- method would have failed the moment ai-agent-scn1 ran without project-level gold rights.
+--
+-- VERIFICATION: probe run 'run-20261202-ppbasisprobe', FY 2025-10-01..2026-09-30 vs YoY,
+-- scope portfolio/ALL, across M3 (Q06/gtn_pct), M4 (Q02/gm_pct) and M9 (Q09/unit_cost):
+--   M3   6 rows written,  6 carry pp_basis, 0 missing
+--   M4  15 rows written, 15 carry pp_basis, 0 missing
+--   M9   3 rows written,  3 carry pp_basis, 0 missing
+-- Full evidence blobs were spot-checked: every pre-existing key survived, pp_basis is
+-- simply the first key now.
+--
+-- LEFT BEHIND, on purpose: the 24 probe rows under run_id 'run-20261202-ppbasisprobe' are
+-- still in gold_driver_findings. They belong on the item-12 clean-up list alongside
+-- fb-63a3e650ef, run-20261201-m2probe and run-20261201-valprobe. Not deleted here because
+-- row deletes against the governed table were explicitly held back for a separate go-ahead.
+--
+-- STILL OUTSTANDING after this migration: M2's own pp_basis (AI), the supported_scopes
+-- guard inside each procedure, fx_on_cost, mix children, integrity check (k) for stale
+-- vectors, the registry CSV export, the item-12 deletes and the run retention rule.

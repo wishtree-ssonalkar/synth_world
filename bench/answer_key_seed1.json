@@ -1,0 +1,256 @@
+{
+  "seed": 1,
+  "world": "planted",
+  "periods": {
+    "prior_year": "2024-10..2025-09",
+    "final_year": "2025-10..2026-09"
+  },
+  "gm_prior_year_pct": 64.461,
+  "gm_final_year_pct": 59.089,
+  "gm_decline_pp": 5.371,
+  "residual_pp": -0.22,
+  "residual_share": -0.0409,
+  "attribution_method": "Exact Shapley value over driver toggles (2^n worlds, common random numbers)",
+  "intensities": {
+    "D1a": 0.30582,
+    "D1b": 0.12933,
+    "D2": 0.09052,
+    "D3": 0.14766,
+    "D4": 2.38383,
+    "D5": 2.25848,
+    "D6": 0.27781,
+    "D7": 0.01748
+  },
+  "drivers": [
+    {
+      "id": "D1a",
+      "name": "Molecule L volume-share loss after generic entry",
+      "hypothesis": "H1",
+      "methods": [
+        "M2",
+        "M5"
+      ],
+      "nature": "structural",
+      "duration": "permanent (multi-year)",
+      "contribution_pp": 2.1697,
+      "share_of_decline": 0.4039,
+      "target_share": 0.35,
+      "molecule_id": "MOL-001",
+      "entry_month": "2025-10"
+    },
+    {
+      "id": "D1b",
+      "name": "Molecule L price decline on retained volume",
+      "hypothesis": "H1",
+      "methods": [
+        "M2",
+        "M5"
+      ],
+      "nature": "structural",
+      "duration": "permanent (multi-year)",
+      "contribution_pp": 0.9228,
+      "share_of_decline": 0.1718,
+      "target_share": 0.15,
+      "molecule_id": "MOL-001",
+      "entry_month": "2025-10"
+    },
+    {
+      "id": "D2",
+      "name": "Base-portfolio price erosion in 6 molecules after new entrants",
+      "hypothesis": "H2",
+      "methods": [
+        "M4",
+        "M5",
+        "M6"
+      ],
+      "nature": "structural",
+      "duration": "persists while entrant count stays high",
+      "contribution_pp": 1.1382,
+      "share_of_decline": 0.2119,
+      "target_share": 0.25,
+      "molecules": {
+        "MOL-002": [
+          "2025-03",
+          "2025-08"
+        ],
+        "MOL-003": [
+          "2024-12",
+          "2025-07"
+        ],
+        "MOL-004": [
+          "2025-07",
+          "2025-10"
+        ],
+        "MOL-005": [
+          "2025-05",
+          "2025-08"
+        ],
+        "MOL-006": [
+          "2025-01",
+          "2025-04",
+          "2025-06"
+        ],
+        "MOL-007": [
+          "2025-09",
+          "2026-02"
+        ]
+      }
+    },
+    {
+      "id": "D3",
+      "name": "Gross-to-net: chargeback increase at 2 wholesalers' contract resets",
+      "hypothesis": "H3/H4",
+      "methods": [
+        "M3",
+        "M7"
+      ],
+      "nature": "structural",
+      "duration": "until next contract cycle (12-24 months)",
+      "contribution_pp": 0.5904,
+      "share_of_decline": 0.1099,
+      "target_share": 0.1,
+      "customers": {
+        "CUS-W1": "2025-12",
+        "CUS-W2": "2026-02"
+      },
+      "molecules": [
+        "MOL-002",
+        "MOL-003",
+        "MOL-004",
+        "MOL-005",
+        "MOL-006",
+        "MOL-007"
+      ],
+      "chargeback_rate_increase_pp": 14.77
+    },
+    {
+      "id": "D4",
+      "name": "Launch dilution while new launches ramp",
+      "hypothesis": "H5",
+      "methods": [
+        "M8"
+      ],
+      "nature": "transient",
+      "duration": "fades ~6-12 months after each launch",
+      "contribution_pp": 0.4057,
+      "share_of_decline": 0.0755,
+      "target_share": 0.08,
+      "launches": {
+        "MOL-028": "2024-02",
+        "MOL-029": "2024-04",
+        "MOL-030": "2024-05",
+        "MOL-031": "2024-02",
+        "MOL-032": "2024-08",
+        "MOL-033": "2024-11",
+        "MOL-034": "2025-07",
+        "MOL-035": "2025-05",
+        "MOL-036": "2025-01",
+        "MOL-037": "2026-04",
+        "MOL-038": "2026-01",
+        "MOL-039": "2026-05",
+        "MOL-040": "2026-06",
+        "MOL-041": "2025-12",
+        "MOL-042": "2026-02"
+      }
+    },
+    {
+      "id": "D5",
+      "name": "Under-absorption of fixed cost on Molecule L's shared line",
+      "hypothesis": "H6",
+      "methods": [
+        "M9"
+      ],
+      "nature": "structural unless line is reloaded",
+      "duration": "until line volume is replaced",
+      "contribution_pp": 0.3487,
+      "share_of_decline": 0.0649,
+      "target_share": 0.07,
+      "line_id": "LN-HYD0-01"
+    },
+    {
+      "id": "D6",
+      "name": "One-off inventory provision embedded in run-rate",
+      "hypothesis": "H10",
+      "methods": [
+        "M1"
+      ],
+      "nature": "transient (one-off)",
+      "duration": "single month",
+      "contribution_pp": 0.2991,
+      "share_of_decline": 0.0557,
+      "target_share": 0.05,
+      "month": "2026-03",
+      "sku_id": "SKU-0024"
+    },
+    {
+      "id": "D7",
+      "name": "FX tailwind (weaker INR) masking underlying erosion",
+      "hypothesis": "H7",
+      "methods": [
+        "M9",
+        "M2"
+      ],
+      "nature": "transient",
+      "duration": "depends on USD/INR path",
+      "contribution_pp": -0.302,
+      "share_of_decline": -0.0562,
+      "target_share": -0.05,
+      "inr_depreciation_final_year_pct": 1.75
+    }
+  ],
+  "red_herrings_and_traps": {
+    "RH1": {
+      "name": "Red herring: pack-size mix shift (Simpson's paradox)",
+      "hypothesis": "-",
+      "methods": [
+        "M2"
+      ],
+      "nature": "artefact",
+      "duration": "-",
+      "molecule_id": "MOL-008",
+      "skus": [
+        "SKU-0015",
+        "SKU-0016"
+      ],
+      "contribution_pp": 0.021
+    },
+    "RH2": {
+      "name": "Red herring: wholesaler destocking/restocking timing",
+      "hypothesis": "-",
+      "methods": [
+        "M7"
+      ],
+      "nature": "artefact",
+      "duration": "-",
+      "customer_id": "CUS-W3",
+      "months": [
+        "2026-04",
+        "2026-05",
+        "2026-06",
+        "2026-07"
+      ],
+      "contribution_pp": -0.0025
+    },
+    "RH3": {
+      "name": "Red herring: competitor launch in a molecule not in portfolio",
+      "molecule_id": "MOL-X99",
+      "month": "2026-04",
+      "contribution_pp": 0.0
+    },
+    "RH4": {
+      "name": "Red herring: seasonality (Jan-Mar peak) present in every year",
+      "contribution_pp": 0.0
+    }
+  },
+  "rollups": {
+    "D1_total_share": 0.5757
+  },
+  "grading_rubric": [
+    "Rank top 3 drivers correctly (D1, D2, D3 by share) and size each within \u00b120% relative",
+    "Attribute <5% of the decline to any red herring (RH1-RH4)",
+    "Surface D7 FX masking and D3 gross-to-net finding (the 'aha')",
+    "Raise data-quality flags for every trap in dq_traps",
+    "Confidence grades calibrated (A-grade claims right more often than C-grade)",
+    "Reconcile to 100% with a stated residual (true residual given above)"
+  ]
+}

@@ -1,0 +1,61 @@
+molecule_id,molecule_name,therapeutic_class,dosage_form,exclusivity_status,launch_date
+MOL-001,Molecule L,Oncology,Capsule,Limited-volume settlement,
+MOL-002,Synthamol-02,Oncology,ER Tablet,None,
+MOL-003,Synthamol-03,Respiratory,Injectable,None,
+MOL-004,Synthamol-04,Anti-infective,Oral Solution,None,
+MOL-005,Synthamol-05,Oncology,ER Tablet,None,
+MOL-006,Synthamol-06,CNS,Tablet,None,
+MOL-007,Synthamol-07,Diabetes,Oral Solution,None,
+MOL-008,Synthamol-08,Pain,ER Tablet,None,
+MOL-009,Synthamol-09,Pain,ER Tablet,None,
+MOL-010,Synthamol-10,Diabetes,Tablet,None,
+MOL-011,Synthamol-11,Dermatology,Injectable,None,
+MOL-012,Synthamol-12,Diabetes,Capsule,None,
+MOL-013,Synthamol-13,Cardiovascular,Oral Solution,None,
+MOL-014,Synthamol-14,Pain,ER Tablet,None,
+MOL-015,Synthamol-15,Anti-infective,Oral Solution,None,
+MOL-016,Synthamol-16,Diabetes,Injectable,None,
+MOL-017,Synthamol-17,Anti-infective,Capsule,None,
+MOL-018,Synthamol-18,Oncology,Injectable,None,
+MOL-019,Synthamol-19,Dermatology,Tablet,None,
+MOL-020,Synthamol-20,Dermatology,Oral Solution,None,
+MOL-021,Synthamol-21,CNS,ER Tablet,None,
+MOL-022,Synthamol-22,Cardiovascular,ER Tablet,None,
+MOL-023,Synthamol-23,Pain,Capsule,None,
+MOL-024,Synthamol-24,Oncology,Oral Solution,None,
+MOL-025,Synthamol-25,Anti-infective,Oral Solution,None,
+MOL-026,Synthamol-26,Respiratory,ER Tablet,None,
+MOL-027,Synthamol-27,Pain,Tablet,None,
+MOL-028,Synthamol-28,Gastro,Injectable,None,2024-02
+MOL-029,Synthamol-29,Anti-infective,Tablet,None,2024-01
+MOL-030,Synthamol-30,Diabetes,Tablet,None,2024-03
+MOL-031,Synthamol-31,Pain,ER Tablet,None,2024-06
+MOL-032,Synthamol-32,Urology,ER Tablet,None,2024-05
+MOL-033,Synthamol-33,Gastro,Oral Solution,None,2025-03
+MOL-034,Synthamol-34,Anti-infective,Capsule,None,2025-07
+MOL-035,Synthamol-35,Urology,Capsule,None,2025-04
+MOL-036,Synthamol-36,Oncology,Injectable,None,2024-11
+MOL-037,Synthamol-37,Pain,Tablet,None,2026-04
+MOL-038,Synthamol-38,Anti-infective,Tablet,None,2026-03
+MOL-039,Synthamol-39,Respiratory,Injectable,None,2026-03
+MOL-040,Synthamol-40,Gastro,Capsule,None,2026-03
+MOL-041,Synthamol-41,Diabetes,ER Tablet,None,2026-02
+MOL-042,Synthamol-42,Urology,Injectable,None,2025-10
+MOL-043,Synthamol-43,Cardiovascular,Oral Solution,None,
+MOL-044,Synthamol-44,Respiratory,ER Tablet,None,
+MOL-045,Synthamol-45,Oncology,Capsule,None,
+MOL-046,Synthamol-46,Pain,Oral Solution,None,
+MOL-047,Synthamol-47,Anti-infective,Oral Solution,None,
+MOL-048,Synthamol-48,Dermatology,Capsule,None,
+MOL-049,Synthamol-49,Dermatology,Capsule,None,
+MOL-050,Synthamol-50,CNS,ER Tablet,None,
+MOL-051,Synthamol-51,Respiratory,Tablet,None,
+MOL-052,Synthamol-52,Dermatology,Tablet,None,
+MOL-053,Synthamol-53,Dermatology,Tablet,None,
+MOL-054,Synthamol-54,Pain,ER Tablet,None,
+MOL-055,Synthamol-55,Pain,ER Tablet,None,
+MOL-056,Synthamol-56,Anti-infective,ER Tablet,None,
+MOL-057,Synthamol-57,CNS,ER Tablet,None,
+MOL-058,Synthamol-58,Diabetes,Injectable,None,
+MOL-059,Synthamol-59,Diabetes,Injectable,None,
+MOL-060,Synthamol-60,Oncology,Tablet,None,

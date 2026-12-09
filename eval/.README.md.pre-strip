@@ -1,0 +1,87 @@
+# Synthetic world: Scenario 1, US Generics Margin Erosion
+
+This seeded generator builds a fully synthetic US-generics business for the agentic hypothesis-engine PoC. It plants the drivers of the final-year gross-margin decline from Scenario 1 §9, and computes an **exact answer key** for grading the engine. Every value is a `[SYN]` design parameter, not a claim about Dr. Reddy's.
+
+## Quick start
+
+```bash
+pip install numpy pandas pyarrow
+python generate_world.py --seed 42 --out out_seed42            # planted world, auto-calibrated
+python generate_world.py --seed 42 --out out_null --null       # null world: nothing planted
+python generate_world.py --seeds 0-99 --out bench --keys-only \
+       --intensities out_seed42/answer_key/intensities.json     # 100-seed benchmark keys
+./load_bigquery.sh <gcp-project> <dataset> out_seed42/delivered
+```
+
+A single world takes about 8 seconds, including calibration.
+
+## The world
+
+| Element | Design |
+|---|---|
+| Calendar | 36 months, Oct-2023 to Sep-2026 (ends at Q2 FY27). The prior year (PY) is Oct-24 to Sep-25 and the final year (FY) is Oct-25 to Sep-26. |
+| Molecules | 60 in total: 1 × Molecule L (the lenalidomide analogue), 6 × ENTRY (they face new entrants), 20 × MATURE, 15 × LAUNCH (staggered across the 3 years) and 18 × TAIL. |
+| SKUs | About 80, with pack sizes, a site and a production line for each. |
+| Customers | 8: 3 wholesalers, 3 retail sourcing groups, mail-order, and government. |
+| Grain | Month × SKU × customer, with gross sales, chargebacks, rebates, returns and admin fees, giving net sales in USD and INR. |
+| Costs | Per pack, in INR: materials (part of it priced in USD), variable conversion, and fixed conversion by line. |
+| External feeds | Competitor ANDA approvals and launches, USD/INR, and a market panel (competitor count, price index, share). |
+
+## Planted drivers (FY vs PY gross-margin decline)
+
+| ID | Driver | Target share | Seed 42 actual | Mechanism | Method expected to find it |
+|---|---|---|---|---|---|
+| D1a | Molecule L volume-share loss | 35% | 35.6% | Units fall after entry in Oct-25 | M2, M5 |
+| D1b | Molecule L price on retained volume | 15% | 15.1% | Price decays after entry | M2, M5 |
+| D2 | Price erosion in 6 ENTRY molecules | 25% | 25.5% | Price is ∝ 1/(1 + k·entrants), with entry 1–2 months before erosion and a small share loss | M4, M5, M6 |
+| D3 | Gross-to-net at 2 wholesalers | 10% | 10.1% | The chargeback rate rises on the 6 ENTRY molecules at contract resets (W1 Dec-25, W2 Feb-26). List price is unchanged. | M3, M7 |
+| D4 | Launch dilution | 8% | 8.0% | Launch unit cost is elevated at first and decays with age | M8 |
+| D5 | Under-absorption | 7% | 6.9% | Fixed cost on Molecule L's shared line is spread over less load | M9 |
+| D6 | One-off provision in run-rate | 5% | 5.0% | Inventory write-down in Mar-26, flagged `is_non_recurring = 'Y'` | M1 |
+| D7 | FX tailwind (offset) | −5% | −5.0% | A weaker INR lifts INR revenue more than INR cost | M9 |
+| | **Total decline** | | **5.96 pp** (64.84% → 58.88%) | Residual −0.08 pp (−1.4%) | |
+
+**How the answer key is computed.** Every driver, and two of the red herrings, is a toggle. The generator re-runs the world for all 2ⁿ on/off combinations using *the same random draws*. It then attributes the GM change by **exact Shapley value**, which is order-independent and matches method M2. The residual is the decline left when every driver is off, which is noise and nothing else. Intensities are calibrated iteratively until each Shapley share is within 1% of its target.
+
+## Red herrings (should attract under 5% attribution)
+
+| ID | Trap | True contribution |
+|---|---|---|
+| RH1 | Pack-mix shift from 90-count to 30-count on one molecule. Price per pack "falls" about 40%, but price per tablet and margin are unchanged (Simpson's paradox). | about 0.2% |
+| RH2 | Wholesaler Gamma destocks for 2 months, then restocks. | about 0% |
+| RH3 | A competitor launch in `MOL-X99`, a molecule not in the portfolio. | 0 |
+| RH4 | A Jan–Mar seasonal peak that appears in every year. | 0 |
+
+## Data-quality traps (in `delivered/` only; `clean/` has none)
+
+1. **Missing deductions:** Wholesale chargebacks, rebates and admin fees are NULL for Jan- and Feb-26, and net sales are overstated, so the sales detail no longer reconciles to the P&L.
+2. **Duplicate rows:** about 0.3% of `fact_sales_monthly` rows are exact duplicates.
+3. **Product-code change:** one ENTRY SKU switches to a new code partway through the period, with no mapping supplied.
+4. **Restated cost centre:** `CC-1100` becomes `CC-1150` from Jun-25.
+
+## Output layout
+
+```
+out_seed42/
+  delivered/    what the engine sees (Parquet + CSV, includes DQ traps)
+  clean/        same tables without traps (used for the answer key)
+  answer_key/   answer_key.json, molecule_cohorts.csv, intensities.json   <- never expose to the engine
+```
+
+The 13 tables are:
+- `dim_molecule`, `dim_sku`, `dim_customer`, `dim_contract_calendar`
+- `fact_sales_monthly`, `fact_cogs_monthly`, `fact_utilisation_monthly`, `fact_provisions`, `fact_service_monthly`
+- `ext_competitor_events`, `ext_fx_monthly`, `ext_market_monthly`
+- `pnl_us_generics_monthly` (the deterministic layer the engine reconciles to)
+
+## Benchmark modes (statistical-rigour doc §10)
+
+- **Null worlds** (`--null`): no drivers are planted, so the engine should report "no reliable driver" in at least about 95% of seeds. On seed 42 the GM moves −0.07 pp.
+- **Planted worlds over many seeds**: with `--intensities` fixed, shares vary naturally with launch timing and noise. Across seeds 0–9, D4 ranged from 1% to 13% and the others stayed within about ±2 pp. Leave out `--intensities` to calibrate every seed to exact targets.
+- `bench/benchmark_summary.csv` holds the true shares for each seed, so false-discovery rate, power, sizing error and calibration can be scored.
+
+## Simplifications to know about
+
+- Production equals sales (no inventory build), and price is set at SKU-month level for all customers. Customer differences come only through gross-to-net.
+- Some intensities are large because they compensate for these simplifications. For example, the launch cost penalty starts at about 3.4× and fades over about 7 months. You can tune them in `DEFAULT_INTENSITY` and `TARGET_SHARE`.
+- Service levels carry no planted signal, so H9 should be rejected.

@@ -1,0 +1,9 @@
+customer_id,customer_name,customer_type,channel
+CUS-W1,Wholesaler Alpha,Wholesaler,Wholesale
+CUS-W2,Wholesaler Beta,Wholesaler,Wholesale
+CUS-W3,Wholesaler Gamma,Wholesaler,Wholesale
+CUS-R1,Retail Sourcing Group A,Retail sourcing group,Direct retail
+CUS-R2,Retail Sourcing Group B,Retail sourcing group,Direct retail
+CUS-R3,Retail Sourcing Group C,Retail sourcing group,Direct retail
+CUS-O1,Mail-order PBM,Mail order,Mail order
+CUS-O2,Government / VA,Government,Government

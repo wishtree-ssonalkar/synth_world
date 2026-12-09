@@ -1,0 +1,494 @@
+<title>Tracing "Why are we losing share?"</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+/* Layout: single measured column; wide artifacts (tables, maps) break out of the prose measure. */
+:root{
+  --paper:#F6F8F9; --surface:#FFFFFF; --sunk:#EDF1F3;
+  --ink:#10161B; --ink-2:#4B575F; --ink-3:#77838B;
+  --line:#D9E0E4; --line-2:#C3CDD3;
+  --accent:#13596B; --accent-soft:#E2EFF2; --accent-line:#8FBDC8;
+  --good:#1C7347; --good-soft:#E3F2E9;
+  --warn:#8A5600; --warn-soft:#FAEFDC;
+  --bad:#9C2B2B; --bad-soft:#F8E6E5;
+  --mute-soft:#E9EDEF;
+  --sans:"IBM Plex Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --paper:#0C1013; --surface:#141A1F; --sunk:#1A2228;
+  --ink:#E7EDF0; --ink-2:#9BA8B1; --ink-3:#7C8A93;
+  --line:#242F36; --line-2:#334047;
+  --accent:#63C2D6; --accent-soft:#13303A; --accent-line:#2C5A68;
+  --good:#5CC48D; --good-soft:#132C20;
+  --warn:#D9A44A; --warn-soft:#2E2413;
+  --bad:#E37B74; --bad-soft:#301A19;
+  --mute-soft:#1E262C;
+  color-scheme:dark;
+}}
+:root[data-theme="dark"]{
+  --paper:#0C1013; --surface:#141A1F; --sunk:#1A2228;
+  --ink:#E7EDF0; --ink-2:#9BA8B1; --ink-3:#7C8A93;
+  --line:#242F36; --line-2:#334047;
+  --accent:#63C2D6; --accent-soft:#13303A; --accent-line:#2C5A68;
+  --good:#5CC48D; --good-soft:#132C20;
+  --warn:#D9A44A; --warn-soft:#2E2413;
+  --bad:#E37B74; --bad-soft:#301A19;
+  --mute-soft:#1E262C;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.6;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1000px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 5rem}
+.measure{max-width:68ch}
+h1,h2,h3,h4{text-wrap:balance;margin:0;font-weight:600;letter-spacing:-0.015em}
+h1{font-size:clamp(1.9rem,5vw,2.9rem);line-height:1.1;font-weight:700;letter-spacing:-0.03em}
+h2{font-size:clamp(1.3rem,3vw,1.65rem);line-height:1.2}
+h3{font-size:1.06rem;line-height:1.3}
+h4{font-size:.95rem}
+p{margin:0}
+code,.m{font-family:var(--mono);font-size:.875em;font-variant-ligatures:none}
+code{background:var(--sunk);border:1px solid var(--line);border-radius:3px;padding:.08em .32em;color:var(--ink)}
+a{color:var(--accent)}
+.eyebrow{font-family:var(--mono);font-size:.72rem;text-transform:uppercase;letter-spacing:.12em;color:var(--ink-3);font-weight:500}
+.lede{font-size:1.1rem;color:var(--ink-2);line-height:1.55}
+.num{font-variant-numeric:tabular-nums}
+
+/* hero */
+.hero{margin-top:calc(-1 * env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + 3.5rem);padding-bottom:2.5rem;border-bottom:1px solid var(--line)}
+.hero .q{font-family:var(--mono);font-size:clamp(1rem,2.6vw,1.3rem);color:var(--accent);background:var(--accent-soft);border:1px solid var(--accent-line);border-radius:4px;padding:.7rem 1rem;display:inline-block;margin-top:1.4rem}
+.hero-grid{display:flex;flex-wrap:wrap;gap:1.5rem 2.5rem;margin-top:2rem}
+.fact{min-width:0}
+.fact .k{font-family:var(--mono);font-size:.7rem;text-transform:uppercase;letter-spacing:.1em;color:var(--ink-3)}
+.fact .v{font-size:1.5rem;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.2;margin-top:.15rem}
+.fact .v small{font-size:.8rem;font-weight:400;color:var(--ink-2)}
+
+/* steps */
+.step{display:grid;grid-template-columns:3.2rem 1fr;gap:0 1.25rem;padding-block:2.4rem;border-bottom:1px solid var(--line)}
+.step-n{font-family:var(--mono);font-size:1.5rem;font-weight:600;color:var(--accent-line);line-height:1;padding-top:.15rem;font-variant-numeric:tabular-nums}
+.step-body{min-width:0;display:flex;flex-direction:column;gap:1rem}
+.reads{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center}
+.pill{font-family:var(--mono);font-size:.74rem;padding:.2rem .5rem;border-radius:3px;border:1px solid var(--line-2);background:var(--surface);color:var(--ink-2);white-space:nowrap}
+.pill.t{background:var(--accent-soft);border-color:var(--accent-line);color:var(--accent);font-weight:500}
+.pill.g{background:var(--good-soft);border-color:var(--good);color:var(--good)}
+.pill.w{background:var(--warn-soft);border-color:var(--warn);color:var(--warn)}
+.pill.b{background:var(--bad-soft);border-color:var(--bad);color:var(--bad)}
+.pill.n{background:var(--mute-soft);color:var(--ink-3)}
+@media(max-width:620px){.step{grid-template-columns:1fr;gap:.5rem}.step-n{font-size:1.05rem;padding-top:0}}
+
+/* blocks */
+.card{background:var(--surface);border:1px solid var(--line);border-radius:5px;padding:1.1rem 1.2rem;display:flex;flex-direction:column;gap:.7rem;min-width:0}
+.card.accent{border-left:3px solid var(--accent)}
+.card.flag{border-left:3px solid var(--warn);background:var(--warn-soft)}
+.card.stop{border-left:3px solid var(--bad);background:var(--bad-soft)}
+pre{margin:0;background:var(--sunk);border:1px solid var(--line);border-radius:4px;padding:.8rem .9rem;overflow-x:auto;font-family:var(--mono);font-size:.8rem;line-height:1.55;color:var(--ink)}
+.tscroll{overflow-x:auto;border:1px solid var(--line);border-radius:5px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;font-size:.84rem}
+th,td{text-align:left;padding:.5rem .7rem;border-bottom:1px solid var(--line);vertical-align:top;white-space:nowrap}
+th{font-family:var(--mono);font-size:.7rem;text-transform:uppercase;letter-spacing:.07em;color:var(--ink-3);font-weight:500;background:var(--sunk)}
+tr:last-child td{border-bottom:none}
+td.wrap-c{white-space:normal;min-width:16rem}
+.num-c{font-variant-numeric:tabular-nums;text-align:right}
+ul{margin:0;padding-left:1.2rem;display:flex;flex-direction:column;gap:.45rem}
+li::marker{color:var(--accent-line)}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:.35rem 1rem;font-size:.86rem}
+.kv dt{font-family:var(--mono);color:var(--ink-3);white-space:nowrap}
+.kv dd{margin:0;min-width:0}
+section{scroll-margin-top:1rem}
+.sec-head{padding-block:3rem 0;display:flex;flex-direction:column;gap:.6rem}
+.verdict-math{display:grid;grid-template-columns:1fr;gap:.6rem}
+.vrow{display:grid;grid-template-columns:1fr auto auto;gap:.75rem;align-items:baseline;font-size:.88rem;padding:.5rem .7rem;background:var(--surface);border:1px solid var(--line);border-radius:4px}
+.vrow .need{font-family:var(--mono);color:var(--ink-3);font-size:.8rem;white-space:nowrap}
+.vrow .got{font-family:var(--mono);font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.vrow.pass .got{color:var(--good)}
+.vrow.fail .got{color:var(--bad)}
+.rail{display:flex;flex-direction:column;gap:.5rem}
+.rail-item{display:grid;grid-template-columns:4.6rem 1fr;gap:.8rem;align-items:baseline;font-size:.87rem;padding:.45rem .6rem;border-radius:4px;border:1px solid var(--line);background:var(--surface)}
+.rail-item.off{opacity:.55}
+.rail-item .rid{font-family:var(--mono);font-weight:600;font-size:.8rem}
+@media(max-width:620px){.rail-item{grid-template-columns:1fr;gap:.2rem}.vrow{grid-template-columns:1fr;gap:.2rem}}
+footer{padding-block:3rem 0;border-top:1px solid var(--line);margin-top:3rem;color:var(--ink-2);font-size:.86rem;display:flex;flex-direction:column;gap:.6rem}
+</style>
+
+<div class="wrap">
+
+<header class="hero">
+  <div class="eyebrow">Scenario 1 &middot; agentic-sales-515705 &middot; traced 2 Dec 2026</div>
+  <h1>Tracing &ldquo;Why are we losing share?&rdquo;</h1>
+  <p class="lede measure" style="margin-top:1rem">One CFO question, followed from the words typed into the box to the row the answer is read from. Every table, column, threshold and number below was read out of the live project, not from the design docs.</p>
+  <div class="q">why are we losing share</div>
+
+  <div class="hero-grid">
+    <div class="fact"><div class="k">Resolves to</div><div class="v">Q10</div></div>
+    <div class="fact"><div class="k">Registries consulted</div><div class="v num">7 <small>of 11</small></div></div>
+    <div class="fact"><div class="k">Hypotheses planned</div><div class="v num">4</div></div>
+    <div class="fact"><div class="k">Actually testable</div><div class="v num" style="color:var(--warn)">2</div></div>
+    <div class="fact"><div class="k">Times Q10 has run</div><div class="v num" style="color:var(--bad)">0 <small>of 146 runs</small></div></div>
+  </div>
+</header>
+
+<section class="sec-head">
+  <div class="eyebrow">The shape of it</div>
+  <h2>The engine never improvises</h2>
+  <p class="measure">Nothing about this question is decided by the model. The question, the metric, the formula, the hypotheses, the thresholds, the method order and the grading are all <strong>rows in tables</strong>. The model's job is to resolve the words to a question id and then execute what the registries say. That is the whole design, and it is why the walkthrough below is readable at all.</p>
+  <p class="measure">Ten steps. Steps 1&ndash;7 touch no business data whatsoever &mdash; they are pure rulebook. Only step 8 reads a fact table.</p>
+</section>
+
+<!-- STEP 1 -->
+<div class="step">
+  <div class="step-n">01</div>
+  <div class="step-body">
+    <h3>Match the words to a question</h3>
+    <div class="reads"><span class="pill t">meta_question</span><span class="pill">question_text</span><span class="pill">example_phrasings</span><span class="pill">embedding_text</span><span class="pill">embedding</span></div>
+    <p>The CFO does not type <code>Q10</code>. They type &ldquo;why are we losing share&rdquo;. That exact string is stored in the registry as one of Q10's <code>example_phrasings</code> &mdash; so this question matches on a literal phrase, not on cleverness.</p>
+    <p>Matching happens against <code>embedding_text</code>, which is the question text followed by every phrasing, pipe-separated. For Q10 it reads:</p>
+    <pre>Why did market share change? | why are we losing share | share drop</pre>
+    <p>That one column is what makes the match robust. &ldquo;Share drop&rdquo;, &ldquo;losing share&rdquo; and the formal wording all sit inside the same vector, so all three land on Q10.</p>
+    <div class="card accent">
+      <h4>The Q10 row, as it actually stands</h4>
+      <dl class="kv">
+        <dt>question_id</dt><dd>Q10</dd>
+        <dt>metric_id</dt><dd><code>market_share</code></dd>
+        <dt>default_comparison</dt><dd><code>YoY</code> &mdash; the only comparison any procedure will accept</dd>
+        <dt>allowed_scope_types</dt><dd><code>portfolio</code>, <code>molecule</code>, <code>segment</code> &mdash; note: <em>not</em> customer</dd>
+        <dt>answer_type</dt><dd><code>driver_analysis</code></dd>
+        <dt>method_ids</dt><dd><code>M1</code>, <code>M2</code>, <code>M4</code>, <code>CHECKS</code></dd>
+        <dt>status</dt><dd><code>active</code>, version 1</dd>
+      </dl>
+    </div>
+    <div class="card flag">
+      <h4>Tell your team this one</h4>
+      <p>The vectors are <strong>not populated</strong>. All 17 questions have <code>embedding IS NULL</code>. <code>embedding_text</code> went in on 2 Dec, so the input is ready, but until someone runs the embedding model, step 1 has to fall back to literal phrase matching. For this question that happens to work, because the CFO's words are stored verbatim. For a question phrased a new way, it would not.</p>
+    </div>
+  </div>
+</div>
+
+<!-- STEP 2 -->
+<div class="step">
+  <div class="step-n">02</div>
+  <div class="step-body">
+    <h3>Resolve the metric to a formula and a table</h3>
+    <div class="reads"><span class="pill t">meta_metric</span><span class="pill">formula_sql</span><span class="pill">gold_table</span><span class="pill">good_direction</span><span class="pill">allowed_dimensions</span></div>
+    <p>Q10 names a metric, not a table. <code>meta_metric</code> turns that name into executable arithmetic:</p>
+    <pre>metric_id          market_share
+formula_sql        100 * SUM(our_share_pct / 100 * market_units)
+                       / SUM(market_units)
+gold_table         gold_market_monthly
+unit               pct          display_unit   %
+good_direction     up
+allowed_dimensions month, analysis_period, molecule_id</pre>
+    <p>Three things worth drawing out for the team.</p>
+    <ul>
+      <li><strong>The formula is units-weighted, not an average of percentages.</strong> <code>SUM(share &times; units) / SUM(units)</code>. A plain <code>AVG(our_share_pct)</code> would give a different and wrong answer, and the registry is what prevents that.</li>
+      <li><strong><code>good_direction = up</code></strong> is how the engine knows &minus;0.74pp is bad news without being told. It drives the wording, not the maths.</li>
+      <li><strong><code>allowed_dimensions</code> omits <code>customer_id</code></strong>, which is consistent with Q10's scope types. The market table simply has no customer grain &mdash; competitors are not visible per wholesaler.</li>
+    </ul>
+  </div>
+</div>
+
+<!-- STEP 3 -->
+<div class="step">
+  <div class="step-n">03</div>
+  <div class="step-body">
+    <h3>Resolve scope, period and any names in the question</h3>
+    <div class="reads"><span class="pill t">meta_question</span><span class="pill t">meta_entity_alias</span><span class="pill">engine_scn1.tvf_entities()</span><span class="pill">engine_scn1.in_scope()</span></div>
+    <p>&ldquo;Why are we losing share&rdquo; names no molecule, so scope defaults to <code>portfolio</code> / <code>ALL</code>, and period to the latest full year against the same months a year earlier.</p>
+    <p>Had the CFO said &ldquo;why are we losing share on Molecule L&rdquo;, the name would be resolved by <code>tvf_entities()</code>, which reads the dimension tables plus <code>meta_entity_alias</code> and returns the id. <code>MOL-001</code> never appears in the question; the alias table is the bridge.</p>
+    <p>Scope is then enforced in one place for every method &mdash; the <code>in_scope()</code> function. Each procedure passes the row's own columns into it and the function decides membership:</p>
+    <pre>engine_scn1.in_scope(
+  p_scope_type, p_scope_id,
+  molecule_id, customer_id, molecule_segment, channel )</pre>
+    <p>One function, six scope types, so a scope bug is fixed once rather than ten times. It raises on a type it does not know, rather than silently returning everything.</p>
+  </div>
+</div>
+
+<!-- STEP 4 -->
+<div class="step">
+  <div class="step-n">04</div>
+  <div class="step-body">
+    <h3>Load the traps that apply to this question</h3>
+    <div class="reads"><span class="pill t">meta_check</span><span class="pill">applies_to_questions</span><span class="pill">action</span><span class="pill">cap_grade</span></div>
+    <p>Five checks name Q10 in <code>applies_to_questions</code>. These are not validation in the software sense &mdash; each one is a specific way share analysis gets the wrong answer, with a prescribed response.</p>
+    <div class="tscroll">
+      <table>
+        <thead><tr><th>Check</th><th>Protects against</th><th>Action</th><th>Enforced by</th></tr></thead>
+        <tbody>
+          <tr><td><strong>C6</strong></td><td class="wrap-c">Explaining a number that doesn't tie to the books</td><td><span class="pill b">stop</span></td><td><code>proc_m1_reconcile</code></td></tr>
+          <tr><td><strong>C4</strong></td><td class="wrap-c">A seasonal dip read as lost share</td><td><span class="pill b">stop</span></td><td>every procedure rejects non-YoY</td></tr>
+          <tr><td><strong>C2</strong></td><td class="wrap-c">Wholesaler destocking read as lost share</td><td><span class="pill w">exclude</span></td><td><code>proc_checks</code></td></tr>
+          <tr><td><strong>C3</strong></td><td class="wrap-c">A competitor launch in a medicine we don't sell</td><td><span class="pill w">exclude</span></td><td>built into <code>gold_dim_molecule</code></td></tr>
+          <tr><td><strong>C5</strong></td><td class="wrap-c">Estimated numbers presented as firm</td><td><span class="pill w">cap grade B</span></td><td><code>proc_checks</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>C6 and C4 are hard stops. If the P&amp;L doesn't reconcile to within 0.5% in any month in scope, the run halts and the CFO gets &ldquo;I can't answer this, the books don't tie&rdquo; &mdash; which is the right answer. C5 doesn't stop anything; it quietly caps the best achievable confidence at B.</p>
+  </div>
+</div>
+
+<!-- STEP 5 -->
+<div class="step">
+  <div class="step-n">05</div>
+  <div class="step-body">
+    <h3>Build the hypothesis plan</h3>
+    <div class="reads"><span class="pill t">meta_hypothesis_question</span><span class="pill t">meta_hypothesis</span><span class="pill">role</span><span class="pill">prior</span><span class="pill">data_available</span><span class="pill">method_ids</span></div>
+    <p>This is the step that makes the thing an analyst rather than a report. <code>meta_hypothesis_question</code> is a join table: it says which candidate explanations are worth testing for which question. Q10 has four, all with <code>role = primary</code>.</p>
+    <div class="tscroll">
+      <table>
+        <thead><tr><th>Hyp</th><th>Family</th><th>Statement</th><th>Prior</th><th>Needs</th><th>Data?</th></tr></thead>
+        <tbody>
+          <tr><td><strong>H1</strong></td><td>Exclusivity loss</td><td class="wrap-c">The exclusivity-loss molecule declined mostly through lost volume share, plus lower price</td><td>High</td><td><code>M2</code>+<code>M5</code></td><td><span class="pill g">yes</span></td></tr>
+          <tr><td><strong>H2</strong></td><td>Competition</td><td class="wrap-c">Price erosion is concentrated in a few molecules after new competitors enter</td><td>High</td><td><code>M4</code>+<code>M5</code>+<code>M6</code></td><td><span class="pill g">yes</span></td></tr>
+          <tr><td><strong>H9</strong></td><td>Service</td><td class="wrap-c">Supply or service problems cost market share</td><td>Low&ndash;Med</td><td><code>M11</code></td><td><span class="pill g">yes</span></td></tr>
+          <tr><td><strong>H11</strong></td><td>Buyer power</td><td class="wrap-c">Buyer consolidation raised bargaining power</td><td>Low&ndash;Med</td><td><code>M7</code></td><td><span class="pill b">no</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Each hypothesis also carries <code>explains_components</code> &mdash; which parts of the P&amp;L it would account for if supported. All four list <code>share</code>. That matters in step 7.</p>
+  </div>
+</div>
+
+<!-- STEP 6 -->
+<div class="step">
+  <div class="step-n">06</div>
+  <div class="step-body">
+    <h3>Check which methods can actually run</h3>
+    <div class="reads"><span class="pill t">meta_method</span><span class="pill">status</span><span class="pill">runtime</span><span class="pill">input_tables</span><span class="pill">max_confidence</span></div>
+    <p>A hypothesis is only testable if one of its methods is <code>live</code>. This is where the plan from step 5 meets reality.</p>
+    <div class="tscroll">
+      <table>
+        <thead><tr><th>Method</th><th>What it does</th><th>Runtime</th><th>Status</th><th>Max grade</th></tr></thead>
+        <tbody>
+          <tr><td><strong>M1</strong></td><td class="wrap-c">Reconciliation and one-off screen</td><td>BigQuery SQL</td><td><span class="pill g">live</span></td><td>A</td></tr>
+          <tr><td><strong>M4</strong></td><td class="wrap-c">Pareto of the biggest losses</td><td>BigQuery SQL</td><td><span class="pill g">live</span></td><td>B</td></tr>
+          <tr><td><strong>M5</strong></td><td class="wrap-c">Competitor-entry event study</td><td>BigQuery SQL</td><td><span class="pill g">live</span></td><td>&mdash;</td></tr>
+          <tr><td><strong>M7</strong></td><td class="wrap-c">Customer and contract analysis</td><td>BigQuery SQL</td><td><span class="pill g">live</span></td><td>&mdash;</td></tr>
+          <tr><td><strong>CHECKS</strong></td><td class="wrap-c">Trap checks C1, C2, C5</td><td>BigQuery SQL</td><td><span class="pill g">live</span></td><td>&mdash;</td></tr>
+          <tr><td><strong>M2</strong></td><td class="wrap-c">Price / volume / mix bridge (Shapley)</td><td>Cloud Run Python</td><td><span class="pill w">planned</span></td><td>A</td></tr>
+          <tr><td><strong>M6</strong></td><td class="wrap-c">Difference-in-differences vs controls</td><td>Cloud Run Python</td><td><span class="pill w">planned</span></td><td>&mdash;</td></tr>
+          <tr><td><strong>M11</strong></td><td class="wrap-c">Service impact</td><td>BigQuery SQL</td><td><span class="pill w">planned</span></td><td>&mdash;</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="card stop">
+      <h4>Two of the four hypotheses die here</h4>
+      <p><strong>H9</strong> needs M11. M11's status is <code>planned</code>, and <code>proc_m11_service</code> does not exist in <code>engine_scn1</code> at all &mdash; there are 15 routines and that is not one of them. <strong>H11</strong> has <code>data_available = false</code>; buyer-consolidation data was never loaded.</p>
+      <p>Neither is skipped silently. Step 7 writes a row for each, saying so.</p>
+    </div>
+  </div>
+</div>
+
+<!-- STEP 7 -->
+<div class="step">
+  <div class="step-n">07</div>
+  <div class="step-body">
+    <h3>Apply the selection rules, in order</h3>
+    <div class="reads"><span class="pill t">meta_selection_rule</span><span class="pill">rule_order</span><span class="pill">trigger</span><span class="pill">condition</span><span class="pill">action</span></div>
+    <p>Ten rules, evaluated by <code>rule_order</code>. They decide what runs, in what order, and what happens when something can't run. Here is which fire for this question.</p>
+    <div class="rail">
+      <div class="rail-item"><span class="rid" style="color:var(--good)">R1 &check;</span><span>Every driver-analysis question: run M1, M2, M4 first; stop if C6 fires. <strong>M2 can't run</strong>, so M1 and M4 only.</span></div>
+      <div class="rail-item"><span class="rid" style="color:var(--good)">R2 &check;</span><span>A price hypothesis is in the plan (H1 Exclusivity loss, H2 Competition) &rarr; run <strong>M3 before M5</strong>, so net vs list price is settled first.</span></div>
+      <div class="rail-item"><span class="rid" style="color:var(--good)">R3 &check;</span><span>Competitor activity in the plan &rarr; run <strong>M5</strong>; add M6 when control molecules exist. M6 is planned, so M5 alone.</span></div>
+      <div class="rail-item off"><span class="rid">R4 &mdash;</span><span>Scope is a customer or channel &rarr; run M7. Q10 can't be customer-scoped, so this never fires.</span></div>
+      <div class="rail-item off"><span class="rid">R5 &mdash;</span><span>Launches, absorption or FX in the plan &rarr; M8, M9. None of Q10's four families qualify.</span></div>
+      <div class="rail-item"><span class="rid" style="color:var(--warn)">R6 &oslash;</span><span>Unexplained share above 10% &rarr; new round on the largest M4 loss cells. <strong>Cannot be evaluated</strong>: the unexplained share is computed from M2 contributions, and M2 isn't live.</span></div>
+      <div class="rail-item off"><span class="rid">R7 &mdash;</span><span>Finding feeds a large decision &rarr; also run the M12 what-if. Optional; M12 is planned.</span></div>
+      <div class="rail-item"><span class="rid" style="color:var(--good)">R8 &check;</span><span><code>data_available = FALSE</code> &rarr; <code>proc_record_not_tested(&hellip;, 'no_data')</code>. <strong>Fires for H11.</strong> Grade D.</span></div>
+      <div class="rail-item"><span class="rid" style="color:var(--good)">R9 &check;</span><span>No live method &rarr; <code>proc_record_not_tested(&hellip;, 'no_live_method')</code>. <strong>Fires for H9.</strong> Grade D.</span></div>
+      <div class="rail-item"><span class="rid" style="color:var(--good)">R10 &check;</span><span>A supported hypothesis whose effect points the opposite way is an <strong>offset, not a driver</strong>. Verdict unchanged, but it doesn't count as explaining anything.</span></div>
+    </div>
+    <p>So the executed plan is: <strong>M1 &rarr; CHECKS &rarr; M4 &rarr; M3 &rarr; M5</strong>, plus two grade-D rows. R8 and R9 are the rules that make this engine honest &mdash; a hypothesis that can't be tested produces a visible row saying &ldquo;not tested, and here's why&rdquo;, never a silent omission.</p>
+    <div class="card accent">
+      <h4>A subtlety about the driver tree</h4>
+      <p><code>market_share</code> has <strong>no driver tree of its own</strong>. Only <code>gm_pct</code>, <code>gross_profit</code> and <code>net_sales</code> do. <code>share</code> appears in <code>meta_driver_tree</code> as a <em>component</em>, at level 2 under <code>volume</code> in the net-sales tree, with <code>method_id = M5</code>.</p>
+      <p>That is the correct design, and worth stating plainly so nobody files it as a bug: share is not decomposed into parts. It is explained by competing hypotheses that are each tested against evidence. The arithmetic bridge belongs to net sales and margin; share gets the event study.</p>
+    </div>
+  </div>
+</div>
+
+<!-- STEP 8 -->
+<div class="step">
+  <div class="step-n">08</div>
+  <div class="step-body">
+    <h3>Execute against gold &mdash; the actual joins</h3>
+    <div class="reads"><span class="pill t">gold_market_monthly</span><span class="pill t">gold_fct_margin</span><span class="pill t">gold_dim_molecule</span><span class="pill">month</span><span class="pill">molecule_id</span></div>
+    <p>This is the step people ask about: which columns get matched. For M5, the method that carries <code>share</code>, it is three CTEs and one join key.</p>
+    <pre>-- 1. the fact, aggregated to the MARKET's grain first
+ours AS (
+  SELECT month, molecule_id,
+         SUM(net_sales_usd) AS net_usd,
+         SUM(doses) AS doses, SUM(units) AS units
+  FROM gold_scn1.gold_fct_margin
+  GROUP BY month, molecule_id )
+
+-- 2. market data + dimension, with our numbers attached
+panel AS (
+  SELECT k.month, k.molecule_id, k.months_since_entry,
+         d.molecule_segment, d.first_entry_month, d.is_control,
+         o.net_usd, o.doses, o.units
+  FROM gold_scn1.gold_market_monthly k
+  JOIN gold_scn1.gold_dim_molecule  d USING (molecule_id)
+  LEFT JOIN ours                    o USING (month, molecule_id) )</pre>
+    <p>Two design decisions in those nine lines are worth your team's attention.</p>
+    <ul>
+      <li><strong>The fact is collapsed to <code>(month, molecule_id)</code> before the join, not after.</strong> <code>gold_fct_margin</code> is month &times; sku &times; customer &mdash; 20,248 rows. <code>gold_market_monthly</code> is month &times; molecule &mdash; 2,160. Join them raw and every market row fans out across its skus and customers, and every sum is inflated. Aggregate first, join second. This is the single most common way a market-share number comes out wrong.</li>
+      <li><strong><code>LEFT JOIN</code>, not inner.</strong> The market table is the spine. A molecule present in the market where we sold nothing must stay in the panel &mdash; that is precisely a total share loss, and an inner join would delete the evidence.</li>
+      <li><strong>Controls are never scope-filtered.</strong> The comment in the procedure says so explicitly. <code>in_scope()</code> is applied to the treated molecules, but the control group stays whole, or the counterfactual is meaningless.</li>
+    </ul>
+    <p>Price is then computed in three windows relative to competitor entry, always <strong>per dose</strong>, never per pack:</p>
+    <pre>price_pre_early   months_since_entry BETWEEN -12 AND  -7
+price_pre         months_since_entry BETWEEN  -6 AND  -1
+price_post        months_since_entry BETWEEN   1 AND win
+                  = SUM(net_usd) / SUM(doses)</pre>
+    <p>Per dose is a business rule (BR-12), not a preference. Pack sizes changed between the two years, so price per pack moves even when nothing commercial happened.</p>
+    <div class="card accent">
+      <h4>What the engine finds, for real</h4>
+      <p>Applying the registry's own formula to <code>gold_market_monthly</code>:</p>
+      <div class="tscroll" style="margin-top:.2rem">
+        <table>
+          <thead><tr><th>Period</th><th class="num-c">Weighted share</th><th class="num-c">Market size</th></tr></thead>
+          <tbody>
+            <tr><td>PY</td><td class="num-c">34.995%</td><td class="num-c">52.3m units</td></tr>
+            <tr><td>FY</td><td class="num-c">34.255%</td><td class="num-c">55.8m units</td></tr>
+            <tr><td><strong>Change</strong></td><td class="num-c" style="color:var(--bad);font-weight:600">&minus;0.74 pp</td><td class="num-c" style="color:var(--good)">+6.7%</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Then by molecule, worst first &mdash; and this is where the portfolio number turns out to be hiding something:</p>
+      <div class="tscroll" style="margin-top:.2rem">
+        <table>
+          <thead><tr><th>Molecule</th><th class="num-c">PY</th><th class="num-c">FY</th><th class="num-c">Change</th><th class="num-c">Competitors</th><th class="num-c">Market</th></tr></thead>
+          <tbody>
+            <tr><td><strong>MOL-001</strong></td><td class="num-c">47.00</td><td class="num-c">41.00</td><td class="num-c" style="color:var(--bad);font-weight:600">&minus;6.00</td><td class="num-c">1 &rarr; 4</td><td class="num-c">0.17m</td></tr>
+            <tr><td>MOL-004</td><td class="num-c">34.49</td><td class="num-c">29.22</td><td class="num-c" style="color:var(--bad)">&minus;5.26</td><td class="num-c">8 &rarr; 10</td><td class="num-c">1.41m</td></tr>
+            <tr><td>MOL-006</td><td class="num-c">34.41</td><td class="num-c">29.62</td><td class="num-c" style="color:var(--bad)">&minus;4.80</td><td class="num-c">11 &rarr; 13</td><td class="num-c">2.72m</td></tr>
+            <tr><td>MOL-005</td><td class="num-c">33.80</td><td class="num-c">29.08</td><td class="num-c" style="color:var(--bad)">&minus;4.72</td><td class="num-c">8 &rarr; 9</td><td class="num-c">0.45m</td></tr>
+            <tr><td>MOL-003</td><td class="num-c">34.75</td><td class="num-c">30.11</td><td class="num-c" style="color:var(--bad)">&minus;4.64</td><td class="num-c">6 &rarr; 8</td><td class="num-c">0.99m</td></tr>
+            <tr><td>MOL-002</td><td class="num-c">35.00</td><td class="num-c">30.66</td><td class="num-c" style="color:var(--bad)">&minus;4.34</td><td class="num-c">5 &rarr; 8</td><td class="num-c">1.13m</td></tr>
+            <tr><td>MOL-007</td><td class="num-c">35.00</td><td class="num-c">31.65</td><td class="num-c" style="color:var(--bad)">&minus;3.35</td><td class="num-c">6 &rarr; 9</td><td class="num-c">2.22m</td></tr>
+            <tr><td>MOL-029</td><td class="num-c">35.00</td><td class="num-c">35.00</td><td class="num-c">0.00</td><td class="num-c">6 &rarr; 6</td><td class="num-c">0.26m</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p><strong>Every molecule we compete in lost 3 to 6 points of share, but the portfolio number fell only 0.74.</strong> The weighting is doing that: the market grew 6.7%, and growth landed in molecules where our share was already lower, so the units-weighted average flatters the result. A CFO shown &ldquo;&minus;0.74pp&rdquo; would conclude share is roughly holding. It is not.</p>
+    </div>
+  </div>
+</div>
+
+<!-- STEP 9 -->
+<div class="step">
+  <div class="step-n">09</div>
+  <div class="step-body">
+    <h3>Grade the verdict against the threshold</h3>
+    <div class="reads"><span class="pill t">meta_hypothesis</span><span class="pill">support_rule</span><span class="pill">params</span><span class="pill">engine_scn1.grade()</span></div>
+    <p>The procedure does not decide whether a hypothesis is true. It measures, then compares against thresholds stored in <code>meta_hypothesis.params</code>. Here is H1 on MOL-001 &mdash; the exclusivity-loss molecule, the one that lost 6 points with competitors going from 1 to 4.</p>
+    <h4 style="margin-top:.4rem">H1 &mdash; Exclusivity loss</h4>
+    <div class="verdict-math">
+      <div class="vrow pass"><span>Units stepped down after entry</span><span class="need">need &le; &minus;20%</span><span class="got">&minus;24.86% &check;</span></div>
+      <div class="vrow fail"><span>Price per dose stepped down after entry</span><span class="need">need &le; &minus;10%</span><span class="got">&minus;8.67% &times;</span></div>
+    </div>
+    <p>The support rule is <code>AND</code>, so H1 returns <strong>inconclusive, grade C</strong>. It misses by <strong>1.33 percentage points</strong> on one of two conditions.</p>
+    <h4 style="margin-top:.6rem">H2 &mdash; Competition, same molecule, same evidence</h4>
+    <div class="verdict-math">
+      <div class="vrow pass"><span>Price per dose falls within 6 months of entry</span><span class="need">need &le; &minus;5%</span><span class="got">&minus;8.67% &check;</span></div>
+      <div class="vrow pass"><span>Decline starts after entry, not before</span><span class="need">pre-trend &gt; &minus;2%</span><span class="got">&minus;0.38% &check;</span></div>
+      <div class="vrow pass"><span>Fall exceeds control molecules</span><span class="need">need &ge; 3 pp</span><span class="got">8.77 pp &check;</span></div>
+    </div>
+    <p>H2 returns <strong>supported, grade B</strong>.</p>
+    <div class="card stop">
+      <h4>The consequence, and it is not small</h4>
+      <p>On the same molecule, from the same measurements: the hypothesis that is <em>actually correct</em> &mdash; MOL-001 is the exclusivity-loss molecule by construction &mdash; comes back inconclusive, while the generic competition hypothesis comes back supported. So the engine attributes Molecule L's collapse to &ldquo;new competitors entered&rdquo; rather than &ldquo;we lost exclusivity&rdquo;.</p>
+      <p>This is not a one-off. Across all 146 runs in the project:</p>
+      <div class="tscroll" style="margin-top:.2rem">
+        <table>
+          <thead><tr><th>Hypothesis</th><th class="num-c">Findings</th><th>Verdict</th><th>Grade</th></tr></thead>
+          <tbody>
+            <tr><td><strong>H1</strong> Exclusivity loss</td><td class="num-c">60</td><td><span class="pill w">inconclusive</span> &mdash; 100%</td><td>C</td></tr>
+            <tr><td><strong>H2</strong> Competition</td><td class="num-c">325</td><td><span class="pill g">supported</span> &mdash; 100%</td><td>B</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p><strong>H1 has never once been supported.</strong> Not in 60 findings. One threshold &mdash; <code>min_price_drop_pct: 10</code> &mdash; set slightly too tight against how the data actually behaves, and the engine's headline explanation is wrong in a way no error message reveals.</p>
+      <p>The fix is a business decision, not a code change: somebody who owns the commercial view has to say whether 10% is the right bar. That is why it sits on the reply as urgent.</p>
+    </div>
+    <p>The grade then governs the language the engine is permitted to use. This is enforced wording, not style guidance:</p>
+    <div class="tscroll">
+      <table>
+        <thead><tr><th>Grade</th><th>Means</th><th>Permitted phrasing</th></tr></thead>
+        <tbody>
+          <tr><td><strong>A / B</strong></td><td>Tested, clear evidence</td><td>&ldquo;caused&rdquo;, &ldquo;drove&rdquo;</td></tr>
+          <tr><td><strong>C</strong></td><td>Tested, evidence mixed</td><td>&ldquo;is associated with&rdquo;, &ldquo;may&rdquo; &mdash; never causal</td></tr>
+          <tr><td><strong>D</strong></td><td>Not tested</td><td>must say so, and why</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>So H1's grade C forces &ldquo;share loss on Molecule L <em>is associated with</em> exclusivity expiry&rdquo;. H2's grade B permits &ldquo;new competitor entry <em>drove</em> price erosion&rdquo;. The stronger claim attaches to the weaker explanation.</p>
+  </div>
+</div>
+
+<!-- STEP 10 -->
+<div class="step">
+  <div class="step-n">10</div>
+  <div class="step-body">
+    <h3>Read the answer back out</h3>
+    <div class="reads"><span class="pill t">gold_driver_findings</span><span class="pill">engine_scn1.tvf_findings(run_id)</span></div>
+    <p>Every method writes its rows to one table, <code>gold_scn1.gold_driver_findings</code>, in one shape: driver, scope, contribution, verdict, grade, caveats, and an <code>evidence</code> JSON carrying the numbers the verdict was based on.</p>
+    <p>The agent then reads them back through exactly one door:</p>
+    <pre>SELECT * FROM engine_scn1.tvf_findings('run-&hellip;')</pre>
+    <p>And this is the part that matters for governance. <strong>The agent account has no grant on <code>gold_scn1</code> at all.</strong> Not read, not anything. It can only call the 13 authorized routines, which read gold on its behalf and return only what they are written to return.</p>
+    <ul>
+      <li>The agent cannot query <code>gold_fct_margin</code> directly, so it cannot invent a number outside a method.</li>
+      <li>It cannot reach <code>eval_scn1</code>, the answer key, in any environment. That isolation is what makes the evaluation meaningful.</li>
+      <li>Every figure that reaches the CFO traces to a row written by a named method, under a run id, with its evidence attached.</li>
+    </ul>
+    <p>As of this trace all 13 routines are correctly authorized &mdash; which was not true yesterday. <code>tvf_entities</code> was created ten minutes after the authorization step ran on 1 Dec and was missed, so name resolution would have failed the moment the agent ran without owner rights. It is fixed, and the check has moved into the automated integrity suite so it cannot be skipped again.</p>
+  </div>
+</div>
+
+<section class="sec-head">
+  <div class="eyebrow">Putting it together</div>
+  <h2>What the engine would answer today</h2>
+  <p class="measure">If the CFO asked right now, with the project in the state it is in, the honest output is this:</p>
+</section>
+
+<div class="card accent" style="margin-top:1.2rem">
+  <p><em>Portfolio share fell 0.74 points, from 34.99% to 34.26%, against a market that grew 6.7%. The decline is broad: every molecule we compete in lost between 3 and 6 points, led by MOL-001 at &minus;6.0 points as competitors went from 1 to 4.</em></p>
+  <p><em>Price erosion following competitor entry <strong>drove</strong> the loss (H2, grade B): price per dose fell 8.7% after entry, 8.8 points more than control molecules, with no decline beforehand.</em></p>
+  <p><em>Exclusivity expiry <strong>is associated with</strong> the MOL-001 loss (H1, grade C): units fell 24.9% but the 8.7% price fall did not reach the 10% threshold the hypothesis requires.</em></p>
+  <p><em>Two explanations were <strong>not tested</strong> (grade D): service and supply problems, because the method is not built; buyer consolidation, because the data was never loaded.</em></p>
+  <p><em>The component bridge could not run, so the share of the decline left unexplained is unknown.</em></p>
+</div>
+
+<section class="sec-head">
+  <div class="eyebrow">For the walkthrough</div>
+  <h2>Five things worth saying out loud</h2>
+</section>
+
+<div style="display:flex;flex-direction:column;gap:1rem;margin-top:1.2rem">
+  <div class="card">
+    <h4>1. The rulebook is data, and that is the whole point</h4>
+    <p>Seven registry tables were consulted before a single business row was read. Changing a threshold, adding a hypothesis or retiring a method is an <code>UPDATE</code>, not a release. Anyone can audit why the engine said what it said by reading rows.</p>
+  </div>
+  <div class="card">
+    <h4>2. It says &ldquo;I didn't test that&rdquo; rather than going quiet</h4>
+    <p>R8 and R9 turn two dead ends into two visible grade-D rows. An engine that silently dropped H9 and H11 would look more confident and be less trustworthy.</p>
+  </div>
+  <div class="card flag">
+    <h4>3. The headline number hides the problem</h4>
+    <p>&minus;0.74pp at portfolio level, &minus;3 to &minus;6pp in every molecule. The units weighting is mathematically right and commercially misleading. Whoever presents this needs the molecule table beside the headline, every time.</p>
+  </div>
+  <div class="card stop">
+    <h4>4. One threshold is sending the answer to the wrong hypothesis</h4>
+    <p>H1: 60 findings, never supported. H2: 325 findings, always supported. The exclusivity-loss story loses to the competition story by 1.33 percentage points on a single parameter. Until the business rules on <code>min_price_drop_pct</code>, the engine's main explanation is confidently misattributed.</p>
+  </div>
+  <div class="card flag">
+    <h4>5. This exact question has never been run</h4>
+    <p>146 runs, ten distinct questions exercised, and Q10 is not among them &mdash; nor Q03, Q05, Q11, Q13, Q16 or Q17. Everything above is traced from the registries and from adjacent runs that share the same methods. The trace is sound; the end-to-end run is still owed. &ldquo;Why are we losing share&rdquo; is close to the likeliest question a CFO will ask, so it should not be the one nobody has tried.</p>
+  </div>
+</div>
+
+<footer>
+  <p>Traced against <code>agentic-sales-515705</code>, <code>asia-south1</code>, on 2 December 2026. Registry rows, thresholds, verdict tallies and gold figures were read live; the H1 and H2 evidence comes from the most recent run carrying M5 findings. Q10 itself has no run to read.</p>
+  <p>Numbers will move as the project changes. The structure &mdash; ten steps, seven registries, one read path &mdash; is the part worth memorising.</p>
+</footer>
+
+</div>
