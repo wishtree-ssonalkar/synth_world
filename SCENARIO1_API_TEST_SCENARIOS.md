@@ -108,7 +108,7 @@ POST /ask
 | TC11 | Why did MOL-009's price per pack fall? | Trap: pack mix | answered | Design + Truth |
 | TC12 | Why did margin drop compared with last month? | Must refuse | refused | Verified |
 | TC13 | What is our Medicaid exposure? | Out of scope | not_supported | Design |
-| TC14 | Is buyer consolidation pushing up our discounts? | No-data cause | partially_answered | Design |
+| TC14 | Is buyer consolidation pushing up our discounts? | Buyer consolidation | answered | Verified (10 Dec) |
 | TC15 | What was net sales in Jul–Sep 2026? | Plain value | answered | Verified |
 | TC16 | When did the margin decline start? | Timing | not_supported (M10 not live) | Verified (registry) |
 | TC17 | Why did oncology margin fall? | Unsupported scope | partially_answered or clarify | Design |
