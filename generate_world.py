@@ -569,6 +569,10 @@ def build_tables(w: World, r: dict, on: dict, k: dict, rng: np.random.Generator)
                            our_share_pct=round(float(100 * our_units[mm] / mkt_units[mm]), 2) if mkt_units[mm] > 0 else None))
     ext_market = pd.DataFrame(mk)
 
+    # External: drug shortage list per molecule x month (FDA-list-like). No planted shortage (H12 should be rejected)
+    ext_shortage = ext_market[["month", "molecule_id"]].copy()
+    ext_shortage["on_shortage_list"] = False
+
     # Deterministic P&L (what the existing tool shows) — month level, from clean ledger
     pnl = pd.DataFrame(dict(month=month_str,
                             gross_sales_inr=(r["gross"].sum((0, 1)) * r["fx"]),
@@ -587,6 +591,7 @@ def build_tables(w: World, r: dict, on: dict, k: dict, rng: np.random.Generator)
                 fact_cogs_monthly=fact_cogs, fact_utilisation_monthly=fact_util, fact_provisions=fact_prov,
                 fact_service_monthly=fact_service, dim_contract_calendar=contracts,
                 ext_competitor_events=ext_events, ext_fx_monthly=ext_fx, ext_market_monthly=ext_market,
+                ext_shortage_monthly=ext_shortage,
                 pnl_us_generics_monthly=pnl)
 
 
