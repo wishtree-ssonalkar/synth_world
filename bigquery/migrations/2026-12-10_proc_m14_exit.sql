@@ -133,7 +133,7 @@ SET data_available = TRUE,
     support_rule = 'Competitor count falls or the molecule goes on the shortage list, and list price per dose rises at least 3% in the 3 months after',
     contradict_rule = 'No competitor exit or shortage in scope, or list price within plus or minus 1% after the event',
     default_nature = 'Transient',
-    expected_duration = 'Until competitors return'
+    expected_duration = 'Until competitors return or supply recovers'
 WHERE hypothesis_id = 'H12';
 
 UPDATE meta_scn1.meta_method

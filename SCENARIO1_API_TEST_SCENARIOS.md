@@ -7,7 +7,7 @@
 
 > **Revision 9 Dec 2026 (DRAFT, pending approval).** Three cases realigned with the registry after the 7 Dec runs; AI engineering confirmed the agent followed the registry in all three. **TC05:** `proc_m9_cost_fx` removed (M9 is portfolio-only since 3 Dec). **TC06:** expectation unchanged, but depends on the new `H4 → Q08` link (migration `2026-12-09_tc06_link_h4_q08.sql`, now applied). **TC10:** expected routing changed from Q05 / Apr–Jul to Q07 / full year. No other test case changed.
 
-> **Revision 10 Dec 2026.** H9/M11 and H12/M14 are live. TC01's H9 and H12 results are verified; the linked-question plans now also include M11 for TC02 (Q01) and M14 for TC02 (Q01), TC05/TC06 (Q08) and TC11 (Q04). H12's active registry `expected_duration` is `Until competitors return`; this is emitted as registry metadata, not proof of how long shortage-related relief lasts. Call lists for TC05, TC06, TC08 and TC11 corrected to match the registry (`meta_question.method_ids` plus the methods of linked causes); TC04 and TC10 now expect H9 as `scope_not_supported`; M2 removed from known gaps (built).
+> **Revision 10 Dec 2026.** H9/M11 and H12/M14 are live. TC01's H9 and H12 results are verified; the linked-question plans now also include M11 for TC02 (Q01) and M14 for TC02 (Q01), TC05/TC06 (Q08) and TC11 (Q04). H12's active registry `expected_duration` is `Until competitors return or supply recovers`; this is emitted as registry metadata, not proof of how long shortage-related relief lasts. Call lists for TC05, TC06, TC08 and TC11 corrected to match the registry (`meta_question.method_ids` plus the methods of linked causes); TC04 and TC10 now expect H9 as `scope_not_supported`; M2 removed from known gaps (built).
 
 **Data:** synthetic seed 42. PY = Oct-24 to Sep-25, FY = Oct-25 to Sep-26.
 
@@ -141,7 +141,7 @@ POST /ask
 
 > **Revised 10 Dec:** H9 and H12 are now tested. Call `proc_m11_service` and `proc_m14_exit` (both contradicted, B). `proc_record_not_tested` now refuses H9 (R9) and H12 (R8) because they have live methods and data.
 
-**H12 duration:** the active registry value returned in `expected_duration` is `Until competitors return`. Treat this as the current registry label only; do not imply that a shortage-driven effect lasts until competitors return.
+**H12 duration:** the active registry value returned in `expected_duration` is `Until competitors return or supply recovers`. Treat this as the current registry label only; it covers both exits and shortages.
 
 **C5 (re-verified 1 Dec on the new engine):** every verdict, grade and contribution above is unchanged. C5 fires because estimated deductions are 4.5% of FY-vs-PY net sales. The AI caps at B the findings whose `scope` is in `capped_scopes`: here `portfolio` is listed, so **H3 and H7 show as B** in the answer (A from the engine, capped by C5), and H2's molecule rows stay B.
 
