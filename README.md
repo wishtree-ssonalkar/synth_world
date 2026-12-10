@@ -48,10 +48,10 @@ out_seed42/
   answer_key/   answer_key.json, molecule_cohorts.csv, intensities.json   <- never expose to the engine
 ```
 
-The 15 tables are:
+The 16 tables are:
 - `dim_molecule`, `dim_sku`, `dim_customer`, `dim_contract_calendar`
 - `fact_sales_monthly`, `fact_cogs_monthly`, `fact_utilisation_monthly`, `fact_provisions`, `fact_service_monthly`
-- `ext_competitor_events`, `ext_fx_monthly`, `ext_market_monthly`, `ext_shortage_monthly`, `ext_buyer_group_monthly`
+- `ext_competitor_events`, `ext_fx_monthly`, `ext_market_monthly`, `ext_shortage_monthly`, `ext_buyer_group_monthly`, `ext_business_unit_monthly`
 - `pnl_us_generics_monthly` (the deterministic layer the engine reconciles to)
 
 ## Benchmark modes (statistical-rigour doc §10)

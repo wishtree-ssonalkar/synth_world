@@ -77,9 +77,9 @@ What silver fixes:
 - **Missing wholesaler deductions:** filled from the P&L gap, then split using the rates in the neighbouring months. `deduction_source = 'imputed_from_pnl'` marks those rows.
 - **Result:** silver ties to the official P&L within **0.008%** in every month. Bronze was 26% off.
 
-### Gold (`gold_scn1`): 9 tables
+### Gold (`gold_scn1`): 10 tables
 
-Gold is a **star**: one central fact table, seven context tables (each holding exactly one row per key), and the results table. **The engine and the dashboards read only these 9 tables** (plus views on them). **The AI gets its numbers only through procedures and findings; only procedures and methods query gold tables.** The full design, build SQL and cardinality checks are in `SCENARIO1_GOLD_LAYER.md`.
+Gold is a **star**: one central fact table, eight context tables (each holding exactly one row per key), and the results table. **The engine and the dashboards read only these 10 tables** (plus views on them). **The AI gets its numbers only through procedures and findings; only procedures and methods query gold tables.** The full design, build SQL and cardinality checks are in `SCENARIO1_GOLD_LAYER.md`.
 
 | # | Table | One row per… | Primary key | Rows | What it holds |
 |---|---|---|---|---|---|
@@ -92,13 +92,14 @@ Gold is a **star**: one central fact table, seven context tables (each holding e
 | 7 | `gold_driver_findings` | finding | `run_id, finding_id` | 0 | Results, written only by the calculations (schema below) |
 | 8 | `gold_shortage_monthly` | medicine × month | `month, molecule_id` | 2,160 | Whether the medicine is on the drug shortage list that month (added 10 Dec, read by M14) |
 | 9 | `gold_buyer_group_monthly` | customer × month | `month, customer_id` | 288 | The buying group each customer belongs to that month (added 10 Dec, read by M7 for H11) |
+| 10 | `gold_business_unit_monthly` | business unit × month | `month, business_unit` | 72 | Company net sales and gross profit: US Generics (official P&L) and the rest of the company (added 10 Dec, read by M15 for H8) |
 
 **Relationships:** every context table is on the "one" side of a one-to-many link to `gold_fct_margin`:
 - `molecule_id` → `gold_dim_molecule`;
 - `month + molecule_id` → `gold_market_monthly` and `gold_shortage_monthly`;
 - `month + customer_id` → `gold_customer_monthly` (and from there `gold_buyer_group_monthly`);
 - `month + line_id` → `gold_plant_monthly`;
-- `month` → `gold_pnl_monthly`.
+- `month` → `gold_pnl_monthly` (and from there `gold_business_unit_monthly`).
 
 **Join rules:** join on the full key, and add the fact up to the context table's grain before combining their numbers. These rules make double counting impossible.
 
@@ -306,7 +307,7 @@ All thresholds are **starting values** to tune with the business.
 | H5 | Launches | New launches dilute margin while they ramp up | unit cost, mix | fct_margin, dim_molecule | M8 | Launch GM is ≥10 pp below Mature GM in the same class in months 0–6, and the gap narrows with age | No pattern with age | Transient, 6–12 months | Medium | Yes |
 | H6 | Absorption | Lower volume on the exclusivity-loss molecule leaves fixed cost under-absorbed | fixed conversion | plant_monthly | M9 | Line utilisation down ≥10 pp **and** fixed cost per unit up ≥10% | Fixed cost per unit flat | Until the line is refilled | Medium | Yes |
 | H7 | FX | A weaker INR is hiding worse underlying erosion | FX | pnl_monthly, fct_margin | M9, M2 | Constant-currency change is ≥0.5 pp worse than reported | No gap between reported and constant currency | Transient (follows USD/INR) | Medium | Yes |
-| H8 | Scope | Part of the decline is outside US generics | — | — | M2, M4 | — | — | — | Medium | **No** (US data only), so grade D |
+| H8 | Scope | Part of the decline is outside US generics | — | business_unit_monthly | M15 (portfolio only) | The rest of the company moves the same way as the company total and is ≥10% of the company-wide change | The rest of the company within ±2% of last year, or moving the other way | — | Medium | Yes (since 10 Dec) |
 | H9 | Service | Supply or service problems cost share | volume, share | fct_margin (`units_ordered`), market_monthly | M11 | Fill rate drops ≥3 pp one to two months before a share loss | Fill rate stable (±1 pp) | Transient | Low–Med | Yes (service columns in `gold_fct_margin`) |
 | H10 | One-offs | One-off items are sitting inside the run-rate | one-off provisions | pnl_monthly | M1 | Non-recurring items are ≥0.5% of net sales in the period | No items flagged | Transient, a single month | Medium | Yes |
 | H11 | Buyer power | Buyer consolidation increased their bargaining power | gross-to-net, share | buyer_group_monthly, fct_margin | M7 | A customer joins a buyer group that already has a member, and the group's gross-to-net rate rises ≥1 pp in the 6 months from the event | No consolidation in scope, or the rate within ±0.5 pp after the event | Structural, until the group's contracts are renegotiated | Low–Med | Yes (since 10 Dec) |
@@ -345,6 +346,7 @@ When a check fires, it **limits what a hypothesis may claim**. A check never bec
 | M12 | What-if and margin floor (Monte Carlo, P10/P50/P90) | cloud_run_python | `/m12-whatif` | vw_margin_floor, gold_fct_margin | Core |
 | M13 | Forecast | bigquery_ml | `engine_scn1` ARIMA_PLUS model | gold_fct_margin (added up to month) | Roadmap |
 | M14 | Shortage or competitor exit | bigquery_sql | `engine_scn1.proc_m14_exit` | gold_market_monthly, gold_shortage_monthly, gold_fct_margin, gold_dim_molecule | Live (10 Dec) |
+| M15 | Business unit split (US Generics vs rest of company) | bigquery_sql | `engine_scn1.proc_m15_business_unit` | gold_business_unit_monthly | Live (10 Dec) |
 | VALUE | Metric value for a window and its comparison | bigquery_sql | `engine_scn1.proc_metric_value` | gold_fct_margin, gold_market_monthly, gold_dim_molecule | Core (live) |
 
 The Cloud Run endpoint paths are placeholders.
@@ -392,7 +394,7 @@ The Cloud Run endpoint paths are placeholders.
 
 | What | Where |
 |---|---|
-| SQL methods: M1, M3, M4, M5, M7, M8, M9, M11, M14 | BigQuery stored procedures in `engine_scn1` |
+| SQL methods: M1, M3, M4, M5, M7, M8, M9, M11, M14, M15 | BigQuery stored procedures in `engine_scn1` |
 | Forecast (M13) | BigQuery ML `ARIMA_PLUS` model in `engine_scn1` |
 | Python methods: M2 (Shapley), M6 (difference-in-differences), M10 (change-point), M12 (Monte Carlo) | Cloud Run service. It reads gold and writes back to BigQuery. |
 | Master copy | Git, deployed by Dataform (SQL) and Cloud Build (Python) |
@@ -492,7 +494,7 @@ The AI reads `meta_selection_rule`, `meta_driver_tree`, `meta_hypothesis` and `m
   - List price could be lost exclusivity (H1), new competitors (H2), or a competitor exit or shortage (H12).
   - Discounts could be higher deductions (H3) or contract resets (H4).
   - Exchange rate is H7. Mix is handled by check C1.
-- **Causes we can't test** are recorded with `proc_record_not_tested`, grade D, straight away: no data (H8; rule R8), or a method that doesn't support the scope (`scope_not_supported`, e.g. H9 at customer level). They are never guessed.
+- **Causes we can't test** are recorded with `proc_record_not_tested`, grade D, straight away: no data (rule R8; no hypothesis is in this state since 10 Dec), or a method that doesn't support the scope (`scope_not_supported`, e.g. H9 at customer level or H8 below portfolio level). They are never guessed.
 - **Margin-only causes** (H5 launches, H6 absorption, H10 one-offs) are skipped for a sales question. The AI offers the margin view as a follow-up.
 - **Feedback:** if analysts rejected a cause last time, it gets a lower priority.
 - **Result:** a to-do list of causes to test, in order.

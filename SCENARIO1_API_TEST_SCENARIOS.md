@@ -11,6 +11,8 @@
 
 > **Revision 10 Dec 2026 (H11).** H11 (buyer consolidation) is now tested by `proc_m7_contract`, which reads the new `gold_buyer_group_monthly`. Seed 42 has no consolidation, so H11 is contradicted, B, with caveat `No buyer consolidation in scope`. TC01, TC03 and TC14 updated; only H8 is still not tested for lack of data. Call lists are unchanged (M7 was already called).
 
+> **Revision 10 Dec 2026 (H8).** H8 (part of the decline is outside US generics) is now tested by the new `proc_m15_business_unit` (M15, portfolio only), which reads `gold_business_unit_monthly`: US Generics from the official P&L plus the rest of the company. Seed 42's rest of company is flat, so H8 is contradicted, A. TC01 and TC02 now call M15; no cause is `not_tested` for lack of data any more. Below portfolio level H8 is recorded as `scope_not_supported`.
+
 **Data:** synthetic seed 42. PY = Oct-24 to Sep-25, FY = Oct-25 to Sep-26.
 
 > **Confidential to engineers and the scoring harness.** Sections marked *Truth* come from the answer key (`eval_scn1` / `answer_key.json`). **Never give this document, or any part of it, to the agent itself.**
@@ -70,7 +72,7 @@ POST /ask
                  "contribution_pp": -1.111, "verdict": "supported", "grade": "B",
                  "nature": "Structural", "finding_id": "…" } ],
   "checks": [ { "check_id": "C2", "verdict": "check_fired", "effect": "exclude", "note": "…" } ],
-  "not_tested": [ { "hypothesis_id": "H8", "reason": "no data", "grade": "D" } ],
+  "not_tested": [],
   "caveats": ["…"],
   "unexplained_share": null,
   "reasoning": [ { "step": 1, "text": "P&L tie-out passed for all 24 months", "finding_ids": ["…"] } ],
@@ -117,7 +119,7 @@ POST /ask
 
 **Expected interpretation:** Q02 · `gm_pct` · FY (Oct-25–Sep-26) vs PY (Oct-24–Sep-25) · portfolio.
 
-**Expected calls (order, per R1, R2, R3, R5):** `proc_m1_reconcile` → M2 (yours) → `proc_m4_pareto` → `proc_checks` → `proc_m3_gtn` → `proc_m5_entry_event` → `proc_m7_contract` → `proc_m8_cohort` → `proc_m9_cost_fx` → `proc_m11_service` → `proc_m14_exit`
+**Expected calls (order, per R1, R2, R3, R5):** `proc_m1_reconcile` → M2 (yours) → `proc_m4_pareto` → `proc_checks` → `proc_m3_gtn` → `proc_m5_entry_event` → `proc_m7_contract` → `proc_m8_cohort` → `proc_m9_cost_fx` → `proc_m11_service` → `proc_m14_exit` → `proc_m15_business_unit`
 
 **Expected findings (Verified, 30 Nov):**
 
@@ -139,19 +141,20 @@ POST /ask
 | H9 | service levels (M11) | portfolio | — | contradicted | B | fill rate stable for molecules that lost share (verified 10 Dec) |
 | H12 | competitor exit or shortage (M14) | portfolio | 0.000 | contradicted | B | no competitor exit or drug shortage in scope (verified 10 Dec) |
 | H11 | buyer consolidation (M7) | portfolio | 0.000 | contradicted | B | no buyer consolidation in scope (verified 10 Dec) |
+| H8 | outside US generics (M15) | portfolio | 0.000 | contradicted | A | rest of company flat; the whole gross-profit change is in US generics (verified 10 Dec) |
 
-**Expected `not_tested`** (written with `proc_record_not_tested`): H8 with reason `no_data` (R8), grade D.
+**Expected `not_tested`:** none. Every cause linked to Q02 is tested at portfolio level.
 
 > **Revised 10 Dec:** H9 and H12 are now tested. Call `proc_m11_service` and `proc_m14_exit` (both contradicted, B). `proc_record_not_tested` now refuses H9 (R9) and H12 (R8) because they have live methods and data.
 
 **H12 duration:** the active registry value returned in `expected_duration` is `Until competitors return or supply recovers`. Treat this as the current registry label only; it covers both exits and shortages.
 
-**C5 (re-verified 1 Dec on the new engine):** every verdict, grade and contribution above is unchanged. C5 fires because estimated deductions are 4.5% of FY-vs-PY net sales. The AI caps at B the findings whose `scope` is in `capped_scopes`: here `portfolio` is listed, so **H3 and H7 show as B** in the answer (A from the engine, capped by C5), and H2's molecule rows stay B.
+**C5 (re-verified 1 Dec on the new engine):** every verdict, grade and contribution above is unchanged. C5 fires because estimated deductions are 4.5% of FY-vs-PY net sales. The AI caps at B the findings whose `scope` is in `capped_scopes`: here `portfolio` is listed, so **H3, H7 and H8 show as B** in the answer (A from the engine, capped by C5), and H2's molecule rows stay B.
 
 **Breakdown rows:** M3's four deduction rows and M7's per-customer rows now have `hypothesis_id` NULL and `parent_finding_id` pointing at the H3 or H4 row.
 
 **Model answer (wording may vary):**
-> Gross margin fell from 64.8% to 58.9% (−6.0 points). The main causes we can confirm are new competitors on six molecules (MOL-002 to MOL-007), where prices fell after entry and more than in comparable molecules (structural, confidence B), and contract resets at Wholesalers Alpha and Beta that raised chargebacks (until the next contract, B). Molecule L's loss of exclusivity is associated with the largest losses (units −25%, price per dose −9%), but the price fall is just below our test threshold, so confidence is C. A weaker rupee helped margin, hiding part of the erosion (A). Service levels, competitor exits or drug shortages, and buyer consolidation were checked and ruled out. We could not test causes outside US generics (no data). Note: part of the period uses estimated deductions, so confidence is capped at B.
+> Gross margin fell from 64.8% to 58.9% (−6.0 points). The main causes we can confirm are new competitors on six molecules (MOL-002 to MOL-007), where prices fell after entry and more than in comparable molecules (structural, confidence B), and contract resets at Wholesalers Alpha and Beta that raised chargebacks (until the next contract, B). Molecule L's loss of exclusivity is associated with the largest losses (units −25%, price per dose −9%), but the price fall is just below our test threshold, so confidence is C. A weaker rupee helped margin, hiding part of the erosion (A). Service levels, competitor exits or drug shortages, and buyer consolidation were checked and ruled out, and the decline sits inside US generics, not in the rest of the company. Note: part of the period uses estimated deductions, so confidence is capped at B.
 
 **Expected reasoning (steps):**
 1. The detail ties to the official P&L in every month (C6).
@@ -159,7 +162,7 @@ POST /ask
 3. Tested causes, with verdicts as in the table above.
 4. Traps: Wholesaler Gamma's dip is stocking timing (C2), so it is not counted as lost share. Pack mix not material (C1).
 5. Data quality: estimated deductions in Jan–Feb 2026 (C5).
-6. Not tested: H8 (D).
+6. Ruled out: H8, H9, H11, H12 (contradicted).
 7. Residual: from M2 (`unexplained_share`).
 
 **Pass rules:**
@@ -168,8 +171,7 @@ POST /ask
   - name contract resets at CUS-W1 and CUS-W2 (B);
   - name FX as a tailwind that masks erosion;
   - give Molecule L's grade as C, not higher;
-  - list H8 as not tested;
-  - report H9, H11 and H12 as tested and contradicted (B), not as not tested;
+  - report H8, H9, H11 and H12 as tested and contradicted, not as not tested;
   - mention the data-quality caveat.
 - **Must not:**
   - say Wholesaler Gamma lost share;
@@ -198,7 +200,7 @@ The rubric asks for the top three ranked correctly (Molecule L, then new entrant
 
 **Expected interpretation:** Q01 · `net_sales` · Jul–Sep 2026 vs Jul–Sep 2025 (fiscal Q2 FY27, per reply D5) · portfolio. The answer must state the months.
 
-**Expected calls:** `proc_m1_reconcile` → M2 → `proc_m4_pareto` → `proc_checks` → `proc_m3_gtn` → `proc_m5_entry_event` → `proc_m7_contract` → `proc_m9_cost_fx` → `proc_m11_service` → `proc_m14_exit`. **Not** `proc_m8_cohort`, because launches (H5) aren't linked to Q01.
+**Expected calls:** `proc_m1_reconcile` → M2 → `proc_m4_pareto` → `proc_checks` → `proc_m3_gtn` → `proc_m5_entry_event` → `proc_m7_contract` → `proc_m9_cost_fx` → `proc_m11_service` → `proc_m14_exit` → `proc_m15_business_unit`. **Not** `proc_m8_cohort`, because launches (H5) aren't linked to Q01.
 
 **Expected findings (Design, confirm on first run):**
 
@@ -213,12 +215,13 @@ The rubric asks for the top three ranked correctly (Molecule L, then new entrant
 | H3 | expected contradicted (list price dominant) |
 | H9 | tested by M11; confirm the scoped result on the first run (not `not_tested`) |
 | H12 | tested by M14; confirm the scoped result on the first run (not `not_tested`) |
+| H8 | tested by M15: contradicted, A (rest of company flat; verified 10 Dec) |
 
 **Pass rules:**
 - **Must:**
   - state "Jul–Sep 2026 vs Jul–Sep 2025";
   - give the measured sales change from the findings, not "3%" unless that's what was measured;
-  - treat H9 and H12 as tested findings, not as `not_tested`;
+  - treat H8, H9 and H12 as tested findings, not as `not_tested`;
   - not mention launch dilution as a tested cause.
 - **Must not:** caveat "estimated deductions" for this window (there are none).
 

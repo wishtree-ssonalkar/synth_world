@@ -29,6 +29,7 @@ EXPECTED = {
     "proc_m8_cohort",
     "proc_m11_service",
     "proc_m14_exit",
+    "proc_m15_business_unit",
     "proc_m9_cost_fx",
     "proc_metric_value",
     "proc_record_not_tested",

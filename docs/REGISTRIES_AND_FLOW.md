@@ -21,7 +21,7 @@ The agent service account `ai-agent-scn1` holds:
 | — | `gold_scn1` | **nothing** |
 | — | `eval_scn1` | **nothing, in every environment** |
 
-The agent cannot read a single row of gold. It reaches gold only by calling an **authorized routine** — a routine listed in `gold_scn1`'s own access list, which carries the grant itself. **17 routines are authorized; the dataset has 21 access entries in total** (`tvf_periods` joined on 3 Dec; `proc_record_not_tested_with_scope`, `proc_m11_service` and `proc_m14_exit` on 10 Dec).
+The agent cannot read a single row of gold. It reaches gold only by calling an **authorized routine** — a routine listed in `gold_scn1`'s own access list, which carries the grant itself. **18 routines are authorized; the dataset has 22 access entries in total** (`tvf_periods` joined on 3 Dec; `proc_record_not_tested_with_scope`, `proc_m11_service`, `proc_m14_exit` and `proc_m15_business_unit` on 10 Dec).
 
 > **This broke silently once, and it is worth understanding why.** On 3 Dec `gold_scn1` was found authorizing only **6** of its 13 routines — all seven method procedures had lost their entries at some point after 2 Dec. Nothing surfaced it, because an authorized routine still works for a caller who holds gold rights of their own, and every call so far came from a human account with project-level access (1,087 `CALL` jobs, 0 failures). It would have failed the first time `ai-agent-scn1` ran a method. Repaired the same day, and `bigquery/migrations/check_gold_access.py` now compares the live list against the expected set — 14 routines since `tvf_periods` joined — and exits non-zero on drift. Run it after anything that creates or replaces a routine — dataset access is not visible in `INFORMATION_SCHEMA`, so this cannot be a SQL check.
 
@@ -138,7 +138,7 @@ Join table: `hypothesis_id, question_id, role`. It links **12 hypotheses to 11 q
 
 Adding a new "why" question is **one row here**, provided the hypothesis and method already exist. This is the cheap growth path.
 
-### 2.5 `meta_method` — 16 rows
+### 2.5 `meta_method` — 17 rows
 
 ```
 method_id, name, runtime, endpoint, input_tables, output_table, params,
@@ -163,10 +163,11 @@ max_confidence, min_data_rule, slice, status, version, supported_scopes
 | `M12` | cloud_run_python | planned | `https://<cloud-run-url>/m12-whatif` *(placeholder)* |
 | `M13` | bigquery_ml | planned | `engine_scn1.m13_net_sales_forecast` *(does not exist — `engine_scn1` holds no BQML models)* |
 | `M14` | bigquery_sql | **live** | `engine_scn1.proc_m14_exit` |
+| `M15` | bigquery_sql | **live** | `engine_scn1.proc_m15_business_unit` (added 10 Dec, for H8) |
 
-**11 live, 1 `local_override`, 4 planned.**
+**12 live, 1 `local_override`, 4 planned.**
 
-`local_override` arrived on 3 Dec for M2: callable on the AI methods service, not in BigQuery. **R9's `condition` was reworded in the same change**, because it had said a hypothesis with no `live` method is recorded not-tested — which would have made M2 uncallable by the registry's own words. One piece of drift is knowingly left: `engine_scn1.proc_record_not_tested` still builds its guard with `WHERE m.status = 'live'`, so it no longer counts M2. That guard only raises to block a wrongly recorded grade D, and no hypothesis is affected today — H1 (M2, M5), H7 (M9, M2) and H8 (M2, M4) each pair M2 with a live method. It needs patching before any hypothesis becomes M2-only.
+`local_override` arrived on 3 Dec for M2: callable on the AI methods service, not in BigQuery. **R9's `condition` was reworded in the same change**, because it had said a hypothesis with no `live` method is recorded not-tested — which would have made M2 uncallable by the registry's own words. One piece of drift is knowingly left: `engine_scn1.proc_record_not_tested` still builds its guard with `WHERE m.status = 'live'`, so it no longer counts M2. That guard only raises to block a wrongly recorded grade D, and no hypothesis is affected today — H1 (M2, M5) and H7 (M9, M2) each pair M2 with a live method (H8 moved to M15 on 10 Dec). It needs patching before any hypothesis becomes M2-only.
 
 `endpoint` is polymorphic and is the mapping you should use — a routine path for `bigquery_sql` / `bigquery_ml`, an HTTP URL for `cloud_run_python`, NULL for `none`. **Do not hardcode `M5 → proc_m5_entry_event`.** Read `endpoint`, switch on `runtime`.
 
@@ -233,7 +234,7 @@ Second rounds appear in the data as a `-r2` suffix on `run_id`.
 
 **R6 gained parent credit on 3 Dec, and this one mattered.** The clause reads *"a component is explained when a supported hypothesis lists it in `explains_components` (or lists a **parent** of it, or a child of it, in `meta_driver_tree`)"*. The parent half is new. Before it, M2 contributed `mix_molecule` while H1 and H2 listed `mix` — its parent — and the clause credited only a *child*, so neither hypothesis explained any of the three mix children and margin runs reported **48% unexplained**. Rewording was chosen over re-pointing H1/H2 at `mix_molecule`, which would have orphaned `mix_pack` and `mix_customer` permanently.
 
-**R8 and R9 are what make the engine honest.** A hypothesis that can't be tested produces a visible grade-D row explaining why — never a silent omission. Implement these; don't shortcut them.
+**R8 and R9 are what make the engine honest.** Since 10 Dec every hypothesis has data and a live method, so neither fires today; at a scope a method does not support, the cause is recorded with `proc_record_not_tested_with_scope(…, 'scope_not_supported', scope_type)`. A hypothesis that can't be tested produces a visible grade-D row explaining why — never a silent omission. Implement these; don't shortcut them.
 
 **There is no `no_match` trigger.** See §8.
 
@@ -300,7 +301,7 @@ Note there are **60 molecules**, not 30 — easy to undercount off a truncated l
 
 **Metric aliases live in a separate table, `meta_metric_alias`** (`bigquery/migrations/2026-12-10_meta_metric_alias.sql`, applied 10 Dec): 22 short names such as "GM", "gross margin %", "GTN", "GP" mapped to their `metric_id`. Kept out of `meta_entity_alias` on purpose: those rows are scope filters checked against `tvf_entities()`, and metrics are not scopes. Integrity checks (l)–(n) guard it.
 
-### 2.10 `meta_table_catalog` — 9 rows, all `layer = gold`
+### 2.10 `meta_table_catalog` — 10 rows, all `layer = gold`
 
 ```
 table_name, layer, grain, primary_key, description,
