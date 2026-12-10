@@ -445,8 +445,26 @@ FROM engine_scn1.INFORMATION_SCHEMA.ROUTINES
 WHERE routine_name IN (
         'proc_m1_reconcile','proc_m3_gtn','proc_m4_pareto','proc_m5_entry_event',
         'proc_m7_contract','proc_m8_cohort','proc_m9_cost_fx','proc_checks',
-        'proc_metric_value','proc_record_not_tested','tvf_base','tvf_findings','tvf_entities')
+        'proc_metric_value','proc_record_not_tested','proc_record_not_tested_with_scope',
+        'tvf_base','tvf_findings','tvf_entities')
   AND routine_name NOT IN UNNEST(@authorized_on_gold);
+
+-- l) metric aliases pointing at metrics that do not exist (meta_metric_alias, drafted 10 Dec 2026)
+SELECT a.metric_id, a.alias
+FROM meta_scn1.meta_metric_alias a
+LEFT JOIN meta_scn1.meta_metric m USING (metric_id)
+WHERE m.metric_id IS NULL;
+
+-- m) one alias mapped to more than one metric (case-insensitive)
+SELECT LOWER(alias) AS alias, ARRAY_AGG(DISTINCT metric_id) AS metrics
+FROM meta_scn1.meta_metric_alias
+GROUP BY 1
+HAVING COUNT(DISTINCT metric_id) > 1;
+
+-- n) a metric alias that is also a customer / molecule alias
+SELECT a.alias, a.metric_id, e.entity_type, e.entity_id
+FROM meta_scn1.meta_metric_alias a
+JOIN meta_scn1.meta_entity_alias e ON LOWER(e.alias) = LOWER(a.alias);
 ```
 
 ### 2.12 `meta_entity_alias`: other names for customers, molecules and groups (F4)

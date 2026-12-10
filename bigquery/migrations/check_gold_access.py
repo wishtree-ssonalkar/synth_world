@@ -30,6 +30,7 @@ EXPECTED = {
     "proc_m9_cost_fx",
     "proc_metric_value",
     "proc_record_not_tested",
+    "proc_record_not_tested_with_scope",
     "tvf_base",
     "tvf_entities",
     "tvf_findings",
