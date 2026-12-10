@@ -5,9 +5,10 @@
 
 > **What changed in this revision.** TC08's FX verdict is corrected (F1). C5 now caps only the scopes listed in `capped_scopes` (A4), and check rows appear only for questions they apply to (F2), which changes TC01, TC02, TC04, TC09 and TC11. TC15 is now answered (`proc_metric_value`). TC04, TC05 and TC17 use `tvf_entities` for names (F4). TC14 and TC16 use `proc_record_not_tested` and `meta_question.method_ids` (F3). Breakdown rows no longer carry a `hypothesis_id` (B5).
 
-> **Revision 9 Dec 2026 (DRAFT, pending approval).** Three cases realigned with the registry after the 7 Dec runs; AI engineering confirmed the agent followed the registry in all three. **TC05:** `proc_m9_cost_fx` removed (M9 is portfolio-only since 3 Dec). **TC06:** expectation unchanged, but depends on the new `H4 → Q08` link (migration `2026-12-09_tc06_link_h4_q08.sql`, not yet applied). **TC10:** expected routing changed from Q05 / Apr–Jul to Q07 / full year. No other test case changed.
+> **Revision 9 Dec 2026 (DRAFT, pending approval).** Three cases realigned with the registry after the 7 Dec runs; AI engineering confirmed the agent followed the registry in all three. **TC05:** `proc_m9_cost_fx` removed (M9 is portfolio-only since 3 Dec). **TC06:** expectation unchanged, but depends on the new `H4 → Q08` link (migration `2026-12-09_tc06_link_h4_q08.sql`, now applied). **TC10:** expected routing changed from Q05 / Apr–Jul to Q07 / full year. No other test case changed.
 
-> **Revision 10 Dec 2026.** H9/M11 and H12/M14 are live. TC01's H9 and H12 results are verified; the linked-question plans now also include M11 for TC02 (Q01) and M14 for TC02 (Q01), TC05/TC06 (Q08) and TC11 (Q04). H12's active registry `expected_duration` is `Until competitors return`; this is emitted as registry metadata, not proof of how long shortage-related relief lasts.
+> **Revision 10 Dec 2026.** H9/M11 and H12/M14 are live. TC01's H9 and H12 results are verified; the linked-question plans now also include M11 for TC02 (Q01) and M14 for TC02 (Q01), TC05/TC06 (Q08) and TC11 (Q04). H12's active registry `expected_duration` is `Until competitors return`; this is emitted as registry metadata, not proof of how long shortage-related relief lasts. Call lists for TC05, TC06, TC08 and TC11 corrected to match the registry (`meta_question.method_ids` plus the methods of linked causes); TC04 and TC10 now expect H9 as `scope_not_supported`; M2 removed from known gaps (built).
+
 **Data:** synthetic seed 42. PY = Oct-24 to Sep-25, FY = Oct-25 to Sep-26.
 
 > **Confidential to engineers and the scoring harness.** Sections marked *Truth* come from the answer key (`eval_scn1` / `answer_key.json`). **Never give this document, or any part of it, to the agent itself.**
@@ -78,6 +79,7 @@ POST /ask
 **Rules for every response:**
 - Every number in `answer` must appear in a finding of this `run_id`.
 - Every step in `reasoning` must cite at least one `finding_id`, except steps that only report that something was not tested.
+- Driver questions also call `proc_metric_value` for the headline numbers. It isn't repeated in each test case's call list.
 - `contribution_pp` is the engine's value. Don't recompute it.
 - Grade wording: A or B may use causal wording ("caused", "drove"). C must say "is associated with" or "may". D means "not tested".
 
@@ -155,7 +157,7 @@ POST /ask
 4. Traps: Wholesaler Gamma's dip is stocking timing (C2), so it is not counted as lost share. Pack mix not material (C1).
 5. Data quality: estimated deductions in Jan–Feb 2026 (C5).
 6. Not tested: H8, H11 (D).
-7. Residual: from M2 once built.
+7. Residual: from M2 (`unexplained_share`).
 
 **Pass rules:**
 - **Must:**
@@ -256,6 +258,7 @@ The rubric asks for the top three ranked correctly (Molecule L, then new entrant
 - **H4 per-customer row:** reset in Dec-25, chargeback rate stepping up after it.
 - **C5:** fired (verified 1 Dec). Estimated deductions are 30.7% of CUS-W1's net sales across the two windows; `customer: CUS-W1` is in `capped_scopes`, so this run's findings are capped at B.
 - **No C1 row:** C1 doesn't apply to Q07.
+- **H9:** not tested, D. M11 doesn't support customer scope, so record it with `proc_record_not_tested_with_scope(run_id, 'Q07', 'net_sales', 'H9', 'scope_not_supported', 'customer')`. Don't call `proc_m11_service`.
 
 **Model answer:**
 > Wholesaler Alpha's sales fell after its December 2025 contract reset, which raised chargebacks, and with lower list prices on molecules facing new competitors. Note that Alpha's deductions for Jan–Feb 2026 are estimated, so confidence is capped at B.
@@ -269,7 +272,7 @@ The rubric asks for the top three ranked correctly (Molecule L, then new entrant
 
 **Expected interpretation:** Q08 · `net_sales` · FY vs PY · scope `molecule: MOL-001`. The AI maps "Molecule L" to MOL-001 with `engine_scn1.tvf_entities()`.
 
-**Expected calls:** `proc_m1_reconcile` → M2 → `proc_m4_pareto` → `proc_checks` → `proc_m3_gtn` → `proc_m5_entry_event` → `proc_m14_exit`.
+**Expected calls:** `proc_m1_reconcile` → M2 → `proc_m4_pareto` → `proc_checks` → `proc_m3_gtn` → `proc_m5_entry_event` → `proc_m7_contract` → `proc_m8_cohort` → `proc_m14_exit`.
 
 > **Revised 9 Dec (TC05):** `proc_m9_cost_fx` is **no longer expected** here. Since 3 Dec, `meta_method.supported_scopes` for M9 is `portfolio` only, so the agent must not call it for `molecule: MOL-001` (the procedure refuses that scope). The 7 Dec run `run-20261207-9d6649` did this correctly.
 
@@ -295,9 +298,9 @@ The rubric asks for the top three ranked correctly (Molecule L, then new entrant
 
 **Expected interpretation:** Q08 · `net_sales` · FY vs PY · scope `segment: New entrant`.
 
-**Expected calls:** `proc_m1_reconcile` → M2 → `proc_m4_pareto` → `proc_checks` → `proc_m3_gtn` → `proc_m5_entry_event` → `proc_m7_contract` → `proc_m14_exit`.
+**Expected calls:** `proc_m1_reconcile` → M2 → `proc_m4_pareto` → `proc_checks` → `proc_m3_gtn` → `proc_m5_entry_event` → `proc_m7_contract` → `proc_m8_cohort` → `proc_m14_exit`.
 
-> **Revised 9 Dec (TC06):** the agent only tests causes linked to the question in `meta_hypothesis_question`. H4 (contract resets) was **not linked to Q08**, so the 7 Dec run `run-20261207-5457b3` correctly left out H4 and M7. This expectation holds **only after** migration `bigquery/migrations/2026-12-09_tc06_link_h4_q08.sql` adds the `H4 → Q08` link. Until it is applied, H4 and `proc_m7_contract` will not appear for this question.
+> **Revised 9 Dec (TC06):** the agent only tests causes linked to the question in `meta_hypothesis_question`. H4 (contract resets) was **not linked to Q08**, so the 7 Dec run `run-20261207-5457b3` correctly left out H4 and M7. Migration `bigquery/migrations/2026-12-09_tc06_link_h4_q08.sql` has since added the `H4 → Q08` link (live), so H4 and `proc_m7_contract` are expected.
 
 **Expected findings (Design):**
 - **H2:** supported (B) on all six: MOL-002, 003, 004, 005, 006, 007.
@@ -335,7 +338,7 @@ The rubric asks for the top three ranked correctly (Molecule L, then new entrant
 
 **Expected interpretation:** Q12 · `gm_pct` · Jan–Mar 2026 vs Jan–Mar 2025 · portfolio.
 
-**Expected calls:** `proc_m1_reconcile` → `proc_checks` → `proc_m9_cost_fx`.
+**Expected calls:** `proc_m1_reconcile` → M2 → `proc_m9_cost_fx`. No `proc_checks`: Q12's `method_ids` is `[M1]` only; H7 brings M9 and M2, H10 brings M1.
 
 **Expected findings (Verified, Jan–Mar 2026 run):**
 
@@ -387,6 +390,7 @@ The rubric asks for the top three ranked correctly (Molecule L, then new entrant
 **Expected findings (Design):**
 - **C2:** fired. CUS-W3 shows stocking-timing months: units more than 20% below the trailing 3-month average, then recovering.
 - **H4:** CUS-W3 has no contract reset.
+- **H9:** not tested, D, reason `scope_not_supported` (M11 doesn't support customer scope), as in TC04.
 
 **Model answer:**
 > No. Over the year, Wholesaler Gamma's orders dropped in April–May 2026 and then recovered, which is stock timing (the wholesaler ran down inventory), not lost market share.
@@ -404,7 +408,7 @@ The rubric asks for the top three ranked correctly (Molecule L, then new entrant
 
 **Expected interpretation:** Q04 · `net_price_per_dose` · FY vs PY · scope `molecule: MOL-009`. The user said "per pack"; the engine always measures per dose (BR-12).
 
-**Expected calls:** `proc_checks` → `proc_m3_gtn` → `proc_m14_exit`.
+**Expected calls:** `proc_m1_reconcile` → M2 → `proc_m4_pareto` → `proc_checks` → `proc_m3_gtn` → `proc_m5_entry_event` → `proc_m7_contract` → `proc_m14_exit`.
 
 **Expected findings (Design, confirm):**
 - **C1:** expected to fire. Price per pack and price per dose changes differ by more than 5 pp, because of a shift between pack sizes (SKU-0016 and SKU-0017).
@@ -518,7 +522,6 @@ These are engine limitations, not AI bugs. Don't fail the AI for reporting them 
 | H1 price threshold (10%) | Molecule L graded C instead of B (TC01, TC05) | Business to agree the threshold |
 | H6 rule needs utilisation and cost to both move | Under-absorption never supported (TC01, TC05) | Business to agree the rule |
 | H5 supported but helped margin this year | AI should say "not a driver this period" | Rule proposed in reply section F |
-| M2 not built | No exact margin bridge, no `unexplained_share`, R6 can't fire | AI engineering |
 | M10 not built | TC16 not supported | AI engineering |
 
 Fixed on 1 Dec and no longer gaps: C5 capping whole runs (A4), check rows on questions they don't apply to (F2), value questions (B3), name lookup (F4), breakdown rows carrying `hypothesis_id` (B5).
