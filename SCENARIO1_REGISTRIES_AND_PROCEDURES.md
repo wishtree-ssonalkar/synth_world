@@ -19,7 +19,7 @@ Contents:
 
 ## 1. Design rules
 
-1. **All data comes from the 7 gold tables.** No procedure reads silver or bronze.
+1. **All data comes from the 8 gold tables.** No procedure reads silver or bronze.
 2. **Cardinality is controlled.**
    - Every procedure follows the gold join rules: join on the context table's full key, and add the fact up to the context table's grain before combining their numbers.
    - Every finding row gets a unique `finding_id` (`GENERATE_UUID()`). The key of `gold_driver_findings` is `run_id + finding_id`.
@@ -168,7 +168,7 @@ CREATE TABLE meta_scn1.meta_hypothesis (
   family               STRING,            -- Gross-to-net
   statement            STRING,
   explains_components  ARRAY<STRING>,     -- FK -> meta_driver_tree.component_id
-  required_tables      ARRAY<STRING>,     -- gold tables (one of the 7)
+  required_tables      ARRAY<STRING>,     -- gold tables (one of the 8)
   method_ids           ARRAY<STRING>,     -- FK -> meta_method
   support_rule         STRING,            -- human-readable
   contradict_rule      STRING,            -- human-readable
@@ -199,7 +199,8 @@ CREATE TABLE meta_scn1.meta_hypothesis (
 | H7 | [gold_pnl_monthly, gold_fct_margin] | `{"min_cc_gap_pp": 0.5, "no_gap_band_pp": 0.1}` |
 | H9 | [gold_fct_margin, gold_market_monthly] | `{"min_fill_rate_drop_pp": 3, "lag_months": [1, 2], "stable_band_pp": 1}` |
 | H10 | [gold_pnl_monthly] | `{"min_share_of_net_pct": 0.5}` |
-| H8, H11, H12 | [] | `{}`, with `data_available = FALSE` |
+| H12 | [gold_market_monthly, gold_shortage_monthly, gold_fct_margin] | `{"min_list_price_rise_pct": 3, "stable_band_pct": 1, "window_months": 3}` |
+| H8, H11 | [] | `{}`, with `data_available = FALSE` |
 
 One example row in full:
 
@@ -244,7 +245,7 @@ CREATE TABLE meta_scn1.meta_method (
   name             STRING,
   runtime          STRING,            -- bigquery_sql | cloud_run_python | bigquery_ml | none
   endpoint         STRING,            -- routine name or service URL
-  input_tables     ARRAY<STRING>,     -- gold tables (one of the 7)
+  input_tables     ARRAY<STRING>,     -- gold tables (one of the 8)
   output_table     STRING,
   params           JSON,              -- method-level settings
   max_confidence   STRING,            -- best grade this method can give
@@ -268,14 +269,14 @@ CREATE TABLE meta_scn1.meta_method (
 | M8 | bigquery_sql | engine_scn1.proc_m8_cohort | [gold_fct_margin, gold_dim_molecule] | `{}` | B | live |
 | M9 | bigquery_sql | engine_scn1.proc_m9_cost_fx | [gold_plant_monthly, gold_pnl_monthly, gold_fct_margin] | `{}` | A | live |
 | M10 | cloud_run_python | https://…/m10-changepoint | [gold_fct_margin] | `{}` | B | planned |
-| M11 | bigquery_sql | engine_scn1.proc_m11_service | [gold_fct_margin, gold_market_monthly] | `{}` | B | planned |
+| M11 | bigquery_sql | engine_scn1.proc_m11_service | [gold_fct_margin, gold_market_monthly] | `{}` | B | live |
 | M12 | cloud_run_python | https://…/m12-whatif | [gold_fct_margin, gold_market_monthly] | `{}` | C | planned |
 | M13 | bigquery_ml | engine_scn1.m13_net_sales_forecast | [gold_fct_margin] | `{"horizon": 6}` | C | planned |
-| M14 | none | NULL | [] | `{}` | D | planned |
+| M14 | bigquery_sql | engine_scn1.proc_m14_exit | [gold_market_monthly, gold_shortage_monthly, gold_fct_margin, gold_dim_molecule] | `{}` | B | live |
 | CHECKS | bigquery_sql | engine_scn1.proc_checks | [gold_fct_margin, gold_customer_monthly, gold_pnl_monthly] | `{}` | — | live |
 | VALUE | bigquery_sql | engine_scn1.proc_metric_value | [gold_fct_margin, gold_market_monthly, gold_dim_molecule] | `{}` | — | live |
 
-M1, M3 and M9 can give grade A because they are accounting identities: the parts add up to the total by construction. M6 can give A as a causal comparison with controls. M4, M5, M7, M8, M10 and M11 show association with the right timing, so they top out at B (BR-37). `VALUE` writes `measured` rows only, with no grade.
+M1, M3 and M9 can give grade A because they are accounting identities: the parts add up to the total by construction. M6 can give A as a causal comparison with controls. M4, M5, M7, M8, M10, M11 and M14 show association with the right timing, so they top out at B (BR-37). `VALUE` writes `measured` rows only, with no grade.
 
 ### 2.7 `meta_check`: traps to rule out
 
@@ -340,7 +341,7 @@ CREATE TABLE meta_scn1.meta_selection_rule (
 - Consequence worth knowing: H5 lists `mix` but its effect was positive in FY, so H5 no longer explains the `mix` component. H1 and H2 gained `mix` on 2 Dec for this reason, though H1 explains nothing while it stays `inconclusive`.
 - Unexplained share = Σ |M2 contribution of unexplained components| ÷ Σ |M2 contribution of all components|. Absolute values stop offsetting components from cancelling out.
 - M2's own `residual` row is rounding only (≈ 0). The AI layer computes the share from findings and `meta_hypothesis`; no gold data is needed.
-- Today R9 applies to H9 (needs M11). H12 needs M14 and also has no data, so R8 covers it too.
+- Since 10 Dec no hypothesis needs R9: H9 is tested by M11 and H12 by M14 (both live). R8 still covers H8 and H11 (no data).
 
 ### 2.9 `meta_feedback`: what people accepted or rejected
 
@@ -410,7 +411,7 @@ WHERE m.runtime = 'bigquery_sql' AND m.status = 'live'
   AND SPLIT(m.endpoint, '.')[SAFE_OFFSET(1)] NOT IN
       (SELECT routine_name FROM engine_scn1.INFORMATION_SCHEMA.ROUTINES);
 
--- e) methods reading tables that are not one of the 7 gold tables
+-- e) methods reading tables that are not one of the 8 gold tables
 SELECT m.method_id, t AS table_not_in_gold
 FROM meta_scn1.meta_method m, UNNEST(m.input_tables) t
 WHERE t NOT IN (SELECT table_name FROM gold_scn1.INFORMATION_SCHEMA.TABLES WHERE table_type = 'BASE TABLE');
@@ -491,9 +492,10 @@ The full design (columns, build SQL, keys and cardinality checks) is in `SCENARI
 
 | Table | One row per… | Used by |
 |---|---|---|
-| `gold_fct_margin` | pack × customer × month | M2, M3, M4, M5, M7, M8, M11, checks, `tvf_base` |
+| `gold_fct_margin` | pack × customer × month | M2, M3, M4, M5, M7, M8, M11, M14, checks, `tvf_base` |
 | `gold_dim_molecule` | medicine | M5, M6, M8, `proc_metric_value`, `tvf_entities` |
-| `gold_market_monthly` | medicine × month | M5, M6, M11, `proc_metric_value` |
+| `gold_market_monthly` | medicine × month | M5, M6, M11, M14, `proc_metric_value` |
+| `gold_shortage_monthly` | medicine × month | M14 (drug shortage list) |
 | `gold_customer_monthly` | customer × month | M7, check C2, `tvf_entities` |
 | `gold_plant_monthly` | factory line × month | M9 (absorption) |
 | `gold_pnl_monthly` | month | M1, M9 (FX rate), check C5 |
@@ -594,7 +596,7 @@ Every procedure starts with the same **preamble**:
 
 The preamble is written out in full in each procedure, so each one can be copied on its own. Every `INSERT` writes the same 23 columns, starting with `finding_id`; M3, M7 and M9 also write `parent_finding_id` on their breakdown rows.
 
-**Authorization.** All 10 procedures are authorized routines on `gold_scn1` (`roles/bigquery.routineDataEditor`), and `tvf_base`, `tvf_findings` and `tvf_entities` are authorized for reading. On 1 Dec, `CREATE OR REPLACE` kept the existing authorizations, but check the dataset's access list after every deploy and add any routine that's missing.
+**Authorization.** All 13 procedures are authorized routines on `gold_scn1` (`roles/bigquery.routineDataEditor`), and `tvf_base`, `tvf_findings`, `tvf_entities` and `tvf_periods` are authorized for reading (17 routines as of 10 Dec). On 1 Dec, `CREATE OR REPLACE` kept the existing authorizations, but check the dataset's access list after every deploy and add any routine that's missing.
 
 ### 5.1 M1: `proc_m1_reconcile`: P&L tie-out (check C6) and one-offs (H10)
 
@@ -1670,11 +1672,18 @@ BEGIN
 END;
 ```
 
-### 5.9 M11: `proc_m11_service` (roadmap)
-- **Reads:** `gold_fct_margin` (`units`, `units_ordered`), added up to medicine × month; then joined to `gold_market_monthly` (`our_share_pct`) on its full key.
+### 5.9 M11: `proc_m11_service` (live 10 Dec)
+- **Scopes:** portfolio, molecule, segment. YoY only. Migration `2026-12-10_proc_m11_service.sql`.
+- **Reads:** `gold_fct_margin` (`units`, `units_ordered`), added up to medicine × month; then joined to `gold_market_monthly` (`our_share_pct`, `market_units`) on its full key.
 - **Fill rate** = `SUM(units) / SUM(units_ordered)`.
-- **Test for H9:** did the fill rate drop by ≥3 pp one to two months **before** a share loss? It's contradicted if the fill rate stayed within ±1 pp.
-- **Writes:** same pattern as M5, with a lag of 1–2 months between the two series.
+- **Test for H9**, for each molecule that lost market share: supported if the fill rate 1–2 months before dropped by ≥3 pp; contradicted if it stayed within ±1 pp; otherwise inconclusive. Thresholds come from H9's `params`.
+- **Writes:** one H9 row (driver `service`), effect in USD. Seed 42: contradicted, B.
+
+### 5.9a M14: `proc_m14_exit` (live 10 Dec)
+- **Scopes:** portfolio, molecule, segment. YoY only. Migrations `2026-12-10_gold_shortage_monthly.sql` and `2026-12-10_proc_m14_exit.sql`.
+- **Events:** a month where `gold_market_monthly.n_competitors` falls (competitor exit), or where the molecule goes on `gold_shortage_monthly` (shortage).
+- **Test for H12:** list price per dose (`gold_fct_margin`) in the 3 months after each event vs the 3 months before. Supported if it rose ≥3%; contradicted if no event in scope or it stayed within ±1%. Thresholds come from H12's `params`.
+- **Writes:** one H12 row (driver `supply`); `evidence.events` lists each event with its type. Seed 42: contradicted, B (no exit or shortage in the data).
 
 ### 5.10 `proc_metric_value`: the value of a metric (B3, question types Q15–Q17)
 
@@ -1887,7 +1896,7 @@ END;
 
 These run outside SQL but follow **the same contract**:
 - **Input:** the same 8 parameters, as JSON.
-- **Read:** only the 7 gold tables, through the BigQuery client.
+- **Read:** only the 8 gold tables, through the BigQuery client.
 - **Write:** rows to `gold_driver_findings` with the same columns, including a new `finding_id`.
 
 | Method | Service | Reads | What it writes |
@@ -1941,13 +1950,14 @@ CALL engine_scn1.proc_m3_gtn        ('run-0042', 'Q01', 'net_sales', DATE '2026-
 CALL engine_scn1.proc_m5_entry_event('run-0042', 'Q01', 'net_sales', DATE '2026-07-01', DATE '2026-09-01', 'YoY', NULL, NULL);
 CALL engine_scn1.proc_m7_contract   ('run-0042', 'Q01', 'net_sales', DATE '2026-07-01', DATE '2026-09-01', 'YoY', NULL, NULL);
 CALL engine_scn1.proc_m9_cost_fx    ('run-0042', 'Q01', 'net_sales', DATE '2026-07-01', DATE '2026-09-01', 'YoY', NULL, NULL);
+CALL engine_scn1.proc_m11_service   ('run-0042', 'Q01', 'net_sales', DATE '2026-07-01', DATE '2026-09-01', 'YoY', NULL, NULL);
+CALL engine_scn1.proc_m14_exit      ('run-0042', 'Q01', 'net_sales', DATE '2026-07-01', DATE '2026-09-01', 'YoY', NULL, NULL);
 ```
 
-Hypotheses it can't test are recorded, not skipped (R8, R9):
+Hypotheses it can't test are recorded, not skipped (R8):
 
 ```sql
 CALL engine_scn1.proc_record_not_tested('run-0042', 'Q01', 'net_sales', 'H11', 'no_data');
-CALL engine_scn1.proc_record_not_tested('run-0042', 'Q01', 'net_sales', 'H9',  'no_live_method');
 ```
 
 Then the AI reads the results through the authorized function (it has no grant on gold):
@@ -1969,8 +1979,9 @@ ORDER BY check_id IS NULL, ABS(contribution_pp) DESC;
 | H3 | | M3 | gross-to-net (all deductions) | portfolio | −b.b | supported | A | |
 | H4 | | M7 | contract resets at large buyers | portfolio | −c.c | supported | B | |
 | H7 | | M9 | exchange rate | portfolio | +d.d | supported | A | Revenue-side FX only |
-| H8 / H11 / H12 | | — | — | — | | not_tested | D | No data (rule R8, via `proc_record_not_tested`) |
-| H9 | | — | service | — | | not_tested | D | No live method: needs M11 (rule R9) |
+| H9 | | M11 | service | portfolio | | contradicted | B | |
+| H12 | | M14 | supply | portfolio | | contradicted | B | No competitor exit or drug shortage in scope |
+| H8 / H11 | | — | — | — | | not_tested | D | No data (rule R8, via `proc_record_not_tested`) |
 
 Finally:
 - **The residual:** the AI computes the unexplained share as defined in §2.8: the M2 components that no supported hypothesis explains, in absolute values. If it's over 10%, rule R6 starts `run-0042-r2`, scoped to the top M4 loss cells inside those components.

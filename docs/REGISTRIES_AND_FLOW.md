@@ -21,7 +21,7 @@ The agent service account `ai-agent-scn1` holds:
 | — | `gold_scn1` | **nothing** |
 | — | `eval_scn1` | **nothing, in every environment** |
 
-The agent cannot read a single row of gold. It reaches gold only by calling an **authorized routine** — a routine listed in `gold_scn1`'s own access list, which carries the grant itself. **14 routines are authorized; the dataset has 18 access entries in total** (`tvf_periods` joined on 3 Dec).
+The agent cannot read a single row of gold. It reaches gold only by calling an **authorized routine** — a routine listed in `gold_scn1`'s own access list, which carries the grant itself. **17 routines are authorized; the dataset has 21 access entries in total** (`tvf_periods` joined on 3 Dec; `proc_record_not_tested_with_scope`, `proc_m11_service` and `proc_m14_exit` on 10 Dec).
 
 > **This broke silently once, and it is worth understanding why.** On 3 Dec `gold_scn1` was found authorizing only **6** of its 13 routines — all seven method procedures had lost their entries at some point after 2 Dec. Nothing surfaced it, because an authorized routine still works for a caller who holds gold rights of their own, and every call so far came from a human account with project-level access (1,087 `CALL` jobs, 0 failures). It would have failed the first time `ai-agent-scn1` ran a method. Repaired the same day, and `bigquery/migrations/check_gold_access.py` now compares the live list against the expected set — 14 routines since `tvf_periods` joined — and exits non-zero on drift. Run it after anything that creates or replaces a routine — dataset access is not visible in `INFORMATION_SCHEMA`, so this cannot be a SQL check.
 
@@ -159,12 +159,12 @@ max_confidence, min_data_rule, slice, status, version, supported_scopes
 | `M2` | cloud_run_python | **local_override** | `local:sie-methods/m2-bridge (sie 0.1.0, AI engineering)` |
 | `M6` | cloud_run_python | planned | `https://<cloud-run-url>/m6-did` *(placeholder)* |
 | `M10` | cloud_run_python | planned | `https://<cloud-run-url>/m10-changepoint` *(placeholder)* |
-| `M11` | bigquery_sql | planned | `engine_scn1.proc_m11_service` *(does not exist)* |
+| `M11` | bigquery_sql | **live** | `engine_scn1.proc_m11_service` |
 | `M12` | cloud_run_python | planned | `https://<cloud-run-url>/m12-whatif` *(placeholder)* |
 | `M13` | bigquery_ml | planned | `engine_scn1.m13_net_sales_forecast` *(does not exist — `engine_scn1` holds no BQML models)* |
-| `M14` | none | planned | `NULL` |
+| `M14` | bigquery_sql | **live** | `engine_scn1.proc_m14_exit` |
 
-**9 live, 1 `local_override`, 6 planned.**
+**11 live, 1 `local_override`, 4 planned.**
 
 `local_override` arrived on 3 Dec for M2: callable on the AI methods service, not in BigQuery. **R9's `condition` was reworded in the same change**, because it had said a hypothesis with no `live` method is recorded not-tested — which would have made M2 uncallable by the registry's own words. One piece of drift is knowingly left: `engine_scn1.proc_record_not_tested` still builds its guard with `WHERE m.status = 'live'`, so it no longer counts M2. That guard only raises to block a wrongly recorded grade D, and no hypothesis is affected today — H1 (M2, M5), H7 (M9, M2) and H8 (M2, M4) each pair M2 with a live method. It needs patching before any hypothesis becomes M2-only.
 
@@ -298,9 +298,9 @@ entity_type, entity_id, alias, note, added_by, added_at
 
 Note there are **60 molecules**, not 30 — easy to undercount off a truncated listing.
 
-**Metric aliases are drafted (10 Dec) in a separate table, `meta_metric_alias`** (`bigquery/migrations/2026-12-10_meta_metric_alias.sql`, not yet applied): 22 short names such as "GM", "gross margin %", "GTN", "GP" mapped to their `metric_id`. Kept out of `meta_entity_alias` on purpose: those rows are scope filters checked against `tvf_entities()`, and metrics are not scopes. Integrity checks (l)–(n) guard it.
+**Metric aliases live in a separate table, `meta_metric_alias`** (`bigquery/migrations/2026-12-10_meta_metric_alias.sql`, applied 10 Dec): 22 short names such as "GM", "gross margin %", "GTN", "GP" mapped to their `metric_id`. Kept out of `meta_entity_alias` on purpose: those rows are scope filters checked against `tvf_entities()`, and metrics are not scopes. Integrity checks (l)–(n) guard it.
 
-### 2.10 `meta_table_catalog` — 7 rows, all `layer = gold`
+### 2.10 `meta_table_catalog` — 8 rows, all `layer = gold`
 
 ```
 table_name, layer, grain, primary_key, description,
@@ -371,7 +371,7 @@ Other signatures:
 
 ```sql
 proc_record_not_tested(p_run_id, p_question_id, p_metric_id, p_hypothesis_id, p_reason)  -- 5 args
-proc_record_not_tested_with_scope(p_run_id, p_question_id, p_metric_id, p_hypothesis_id, p_reason, p_scope_type)  -- 6 args, drafted 10 Dec
+proc_record_not_tested_with_scope(p_run_id, p_question_id, p_metric_id, p_hypothesis_id, p_reason, p_scope_type)  -- 6 args, live 10 Dec
 tvf_base(p_period_start, p_period_end, p_scope_type, p_scope_id)                          -- 4
 tvf_findings(p_run_id)                                                                    -- 1
 tvf_entities()                                                                            -- 0
@@ -390,7 +390,7 @@ plus `data_from` 2023-10-01, `data_to` 2026-09-01 (the latest complete month) an
 
 **Read this carefully, because it looks self-contradictory and isn't.** The analysis windows are **October–September**, so each one spans two fiscal years. The **fiscal year starts in April** — FY27 Q1 is 2026-04 to 2026-06. Compute a fiscal quarter from `fiscal_year_start_month`, never from a window boundary.
 
-`proc_record_not_tested` is still 5 args. The agreed `scope_not_supported` reason and sixth input `p_scope_type` are drafted (10 Dec) as a **separate procedure, `proc_record_not_tested_with_scope`** (`bigquery/migrations/2026-12-10_proc_record_not_tested_with_scope.sql`), not yet deployed. BigQuery has no default parameters and no overloading, so a sixth input on the old procedure would break every existing call; a separately named procedure avoids the coordinated cutover. The old 5-arg procedure stays unchanged until the agent has moved to `proc_record_not_tested_with_scope`.
+`proc_record_not_tested` is still 5 args. The agreed `scope_not_supported` reason and sixth input `p_scope_type` are live (10 Dec) as a **separate procedure, `proc_record_not_tested_with_scope`** (`bigquery/migrations/2026-12-10_proc_record_not_tested_with_scope.sql`), authorized on gold. BigQuery has no default parameters and no overloading, so a sixth input on the old procedure would break every existing call; a separately named procedure avoids the coordinated cutover. The old 5-arg procedure stays unchanged until the agent has moved to `proc_record_not_tested_with_scope`.
 
 ### Conventions that matter
 
@@ -512,11 +512,11 @@ match     "why are we losing share" is a literal example_phrasing of Q10
 resolve   metric_id = market_share · comparison = YoY
           allowed_scope_types = portfolio | molecule | segment   (not customer)
 plan      4 primary hypotheses: H1, H2 (prior High) · H9, H11 (Low–Medium)
-filter    H9  → M11 planned, proc_m11_service does not exist  → R9 → grade D
+filter    H9  → M11 live (since 10 Dec)                       → tested
           H11 → data_available = false                        → R8 → grade D
 order     R1 ✓ (M2 unavailable, so M1+M4) · R2 ✓ M3 before M5 · R3 ✓ M5
           R4 ✗ · R5 ✗ · R6 cannot evaluate (needs M2) · R8 ✓ · R9 ✓ · R10 ✓
-execute   M1 → CHECKS → M4 → M3 → M5, plus two not-tested rows
+execute   M1 → CHECKS → M4 → M3 → M5 → M11, plus one not-tested row (H11)
 ```
 
 Real figures from gold: portfolio share fell **34.995% → 34.255% (−0.74pp)** while the market grew 52.3m → 55.8m units. But every molecule we compete in fell 3–6 points, led by MOL-001 at **−6.0pp** with competitors going 1 → 4. The units weighting flatters the portfolio number; always show the molecule breakdown beside it.
@@ -559,12 +559,12 @@ Closed on 3 Dec: `supported_scopes` enforcement (§2.5), `allowed_dimensions` en
 | 3 | **No vectors written** | All 17 `embedding` arrays are empty, `embedding_model` and `embedded_at` NULL. Matching falls back to literal phrases: fine for stored phrasings, fails for anything new. `embedding_text` has been ready since 2 Dec. | **AI** (model, region, write) · **Data** (grant, stale-vector check) |
 | 4 | **M2's basis rule is undocumented** | M2 now stamps both `exact_gm_points` and `pct_of_comparison_net_sales`, row by row, so one run's `drivers[]` mixes bases. Which row gets which, and whether the agent groups before summing, is unstated. | **AI** |
 | 5 | **M2 has no service account** | **386 rows across 50 runs** in the governed table. Only two accounts have ever inserted into `gold_driver_findings` and both are human (1,481 and 85 jobs), so those rows went in under a developer's personal credentials. There is no identity to grant. The endpoint now reads `local:sie-methods/m2-bridge`, which documents the arrangement without fixing it. | **Platform — urgent** |
-| 6 | **No metric aliases** | "GM" and "margin" don't resolve to `gm_pct`. Molecule aliases landed 3 Dec. **Drafted 10 Dec as a new table `meta_metric_alias` (22 rows), not yet applied.** Pending: review, apply, then AI engineering reads it in its resolver. | **Data** (drafted), then AI |
+| 6 | **No metric aliases** | "GM" and "margin" don't resolve to `gm_pct`. Molecule aliases landed 3 Dec. **Applied 10 Dec as a new table `meta_metric_alias` (22 rows).** Pending: AI engineering reads it in its resolver. | AI |
 | 7 | **M9 ignores scope entirely** | Its plant CTE reads `gold_plant_monthly` with no filter (`GROUP BY line_id`) and it calls `tvf_base(…, NULL, NULL)`. Absorption is portfolio-wide at every scope. Mitigated — M9 now declares `portfolio` only and refuses anything narrower — but the underlying read is still unscoped, so the number cannot be attributed to a molecule even if someone wanted it to be. | **Data** — needs an allocation key, or accept it as portfolio-only by design |
 | 8 | **`molecule_customer` declared by no method** | The SQL supports it end to end; the registry declares it nowhere, so every method refuses it. Agreed for after the PoC demo; it then goes to M1, M3, M4, M7 and CHECKS — never M5, M8 or M9. | **Data**, scheduled |
-| 9 | **`proc_record_not_tested` can't record an unsupported scope** | It accepts only `no_data` and `no_live_method`; `no_live_method` refuses when any live method exists; and it counts `'live'` only, so it doesn't match the amended R9. So a cause skipped for scope cannot be written as a graded D at all — AI engineering shows it in the answer without a row. Agreed fix: a `scope_not_supported` reason with `p_scope_type`, and `local_override` counted as live. **The `scope_not_supported` reason is drafted 10 Dec as `proc_record_not_tested_with_scope`** (new procedure, so no cutover; old 5-arg one untouched). Counting `local_override` as live is not in this change and stays open. Pending: review, deploy, authorize on gold_scn1, then AI engineering switches its calls. | **Data** (drafted), then AI |
+| 9 | **`proc_record_not_tested` can't record an unsupported scope** | It accepts only `no_data` and `no_live_method`; `no_live_method` refuses when any live method exists; and it counts `'live'` only, so it doesn't match the amended R9. So a cause skipped for scope cannot be written as a graded D at all — AI engineering shows it in the answer without a row. Agreed fix: a `scope_not_supported` reason with `p_scope_type`, and `local_override` counted as live. **The `scope_not_supported` reason is live (10 Dec) as `proc_record_not_tested_with_scope`**, authorized on gold_scn1 (new procedure, so no cutover; old 5-arg one untouched). Counting `local_override` as live is not in this change and stays open. Pending: AI engineering switches its calls. | AI |
 | 10 | **`meta_feedback` has no reader** | The agent can write it; nothing consumes it. `prior_adjustment` influences no selection. | **Data**, on an AI spec |
-| 11 | **M11 and M13 endpoints don't exist** | `meta_method` points at `engine_scn1.proc_m11_service` and `engine_scn1.m13_net_sales_forecast`. Neither is there; `engine_scn1` holds no BQML models. H9 therefore always lands on R9 → grade D. | **Data** — build them or set `endpoint` NULL |
+| 11 | **M13 endpoint doesn't exist** | `meta_method` points at `engine_scn1.m13_net_sales_forecast`, but `engine_scn1` holds no BQML models. (M11 was built and went live on 10 Dec, so H9 is now tested.) | **Data** — build it or set `endpoint` NULL |
 | 12 | **`min_data_rule` is prose** | Not machine-evaluable, so it gates nothing. | **Data** |
 | 13 | **No transaction around procedure bodies** | A failed INSERT leaves the DELETE committed. | **Data** |
 | 14 | **No retention rule** | **176 runs, 5,565 rows**, full-scan DELETE per method per run, growing with every test. | **Data** |

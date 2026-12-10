@@ -1,15 +1,15 @@
-# Scenario 1: Gold Layer (7 tables)
+# Scenario 1: Gold Layer (8 tables)
 
-**Status:** built in BigQuery on 30 Nov 2026; it replaced the old 18-table gold layer, and all cardinality checks in §5 pass. Updated 1 Dec 2026 with the review fixes: `parent_finding_id` on findings, GTN % in USD in `vw_kpi_summary`, and the half-year split in `vw_margin_floor` taken from the calendar.
+**Status:** built in BigQuery on 30 Nov 2026; it replaced the old 18-table gold layer, and all cardinality checks in §5 pass. Updated 1 Dec 2026 with the review fixes: `parent_finding_id` on findings, GTN % in USD in `vw_kpi_summary`, and the half-year split in `vw_margin_floor` taken from the calendar. Updated 10 Dec 2026: `gold_shortage_monthly` added (drug shortage list, used by M14).
 **Project / dataset:** `agentic-sales-515705.gold_scn1` (`asia-south1`)
 
 ## The two rules this design follows
 
 1. **All data comes from gold.**
-   - The calculation procedures and the dashboards read **only** these 7 tables, plus views on them.
+   - The calculation procedures and the dashboards read **only** these 8 tables, plus views on them.
    - **The AI gets its numbers only through procedures and findings; only procedures and methods query gold tables.** The agent's account has no grant on `gold_scn1`: it calls authorized routines in `engine_scn1` and reads results with `engine_scn1.tvf_findings(run_id)`.
    - Silver and bronze are read only while gold is being built.
-   - Everything a hypothesis, check or dashboard needs is inside these 7 tables. The table in §2 shows where each item lives.
+   - Everything a hypothesis, check or dashboard needs is inside these 8 tables. The table in §2 shows where each item lives.
 2. **Cardinality is controlled.**
    - Every table has **one declared grain and a primary key**.
    - Every relationship is **one-to-many**, from a context table to the central fact.
@@ -106,6 +106,15 @@ Types are BigQuery types:
 | 6 | `n_competitors` | INT64 | | |
 | 7 | `market_price_index` | FLOAT64 | | |
 | 8 | `months_since_entry` | INT64 | | months from the first competitor entry; negative before; NULL if none |
+
+### `gold_shortage_monthly`: one row per medicine × month (2,160 rows)
+
+| # | Column | Type | Key | Meaning |
+|---|---|---|---|---|
+| 1 | `month` | DATE | PK, FK | → `gold_pnl_monthly` |
+| 2 | `analysis_period` | STRING | | |
+| 3 | `molecule_id` | STRING | PK, FK | → `gold_dim_molecule` |
+| 4 | `on_shortage_list` | BOOL | | the medicine is on the drug shortage list that month (FALSE in every row for seed 42) |
 
 ### `gold_customer_monthly`: one row per customer × month (288 rows)
 
@@ -211,7 +220,7 @@ Types are BigQuery types:
 In BigQuery the physical column order of `gold_driver_findings` differs from the list above. `finding_id`, `check_id`, `contribution_unit`, `evidence` and `parent_finding_id` are added at the end by the `ALTER` in §4.7. Every procedure names the columns it inserts, so the order doesn't matter.
 
 ---
-## 1. The 7 tables at a glance
+## 1. The 8 tables at a glance
 
 ```
                        gold_dim_molecule (1 row per medicine)
@@ -228,6 +237,7 @@ In BigQuery the physical column order of `gold_driver_findings` differs from the
                  line × month)                 P&L tie-out, FX rate, data quality)
 
  gold_driver_findings (1 row per finding): written by the calculations; points to the registries, not to gold rows
+ gold_shortage_monthly (1 row per medicine × month): same key as gold_market_monthly; read by M14
 ```
 
 | # | Table | Grain: one row per… | Primary key | Rows (seed 42) | Replaces |
@@ -239,6 +249,7 @@ In BigQuery the physical column order of `gold_driver_findings` differs from the
 | 5 | `gold_plant_monthly` | factory line × month | `month, line_id` | 432 | line rows of `gold_cost_absorption_fx` |
 | 6 | `gold_pnl_monthly` | month | `month` | 36 | `gold_pnl_reconciliation`, plus the FX rate and data-quality flags |
 | 7 | `gold_driver_findings` | finding | `run_id, finding_id` | 0 until the first run | same table, plus 4 columns |
+| 8 | `gold_shortage_monthly` | medicine × month | `month, molecule_id` | 2,160 | new (10 Dec) |
 
 ### Relationships (all one-to-many; the arrows in the diagram point to the "many" side)
 
@@ -246,10 +257,11 @@ In BigQuery the physical column order of `gold_driver_findings` differs from the
 |---|---|---|---|
 | `gold_dim_molecule` | `gold_fct_margin` | `molecule_id` | each sale belongs to one medicine |
 | `gold_dim_molecule` | `gold_market_monthly` | `molecule_id` | each market row describes one medicine |
+| `gold_dim_molecule` | `gold_shortage_monthly` | `molecule_id` | each shortage row describes one medicine |
 | `gold_market_monthly` | `gold_fct_margin` | `month, molecule_id` | each sale has one market context row |
 | `gold_customer_monthly` | `gold_fct_margin` | `month, customer_id` | each sale has one customer/contract row |
 | `gold_plant_monthly` | `gold_fct_margin` | `month, line_id` | each sale's pack is made on one line |
-| `gold_pnl_monthly` | `gold_fct_margin`, `gold_market_monthly`, `gold_customer_monthly`, `gold_plant_monthly` | `month` | the month calendar: every monthly row belongs to one month |
+| `gold_pnl_monthly` | `gold_fct_margin`, `gold_market_monthly`, `gold_shortage_monthly`, `gold_customer_monthly`, `gold_plant_monthly` | `month` | the month calendar: every monthly row belongs to one month |
 
 ### Three join rules (these stop numbers from being double-counted)
 
@@ -274,7 +286,8 @@ In BigQuery the physical column order of `gold_driver_findings` differs from the
 | Pack-size check (C1) | units vs doses | `gold_fct_margin` |
 | Row-level data quality (C5) | `dq_flags`, `deduction_source`, `is_sku_remapped` | `gold_fct_margin` |
 | Medicine groups, launches, rival entry, control molecules (H1, H2, H5, M6) | segment, `launch_date`, `first_entry_month`, `is_control` | `gold_dim_molecule` |
-| Market share and competitors (H1, H2, H9, KPI) | market units, our share, number of competitors, price index, months since entry | `gold_market_monthly` |
+| Market share and competitors (H1, H2, H9, H12, KPI) | market units, our share, number of competitors, price index, months since entry | `gold_market_monthly` |
+| Drug shortages (H12, M14) | on the shortage list or not | `gold_shortage_monthly` |
 | Contracts and stocking (H4, C2) | contract in force, nearest reset, months from reset, stocking-timing flag | `gold_customer_monthly` |
 | Factory absorption (H6) | capacity, utilisation, fixed / material / variable cost, fixed cost per unit | `gold_plant_monthly` |
 | P&L tie-out (C6), one-offs (H10), FX (H7), month-level data quality (C5), calendar | official P&L vs detail, gaps, `reconciles`, non-recurring items, `usd_inr`, `dq_issue_ids`, `analysis_period` | `gold_pnl_monthly` |
@@ -518,6 +531,18 @@ JOIN gold_scn1.gold_dim_molecule d USING (molecule_id)     -- portfolio medicine
 JOIN gold_scn1.gold_pnl_monthly p  USING (month);
 ```
 
+### 4.4a `gold_shortage_monthly` (added 10 Dec)
+
+Source: `ext_shortage_monthly` from `generate_world.py`, loaded to bronze and silver like the other tables (migration `2026-12-10_gold_shortage_monthly.sql`).
+
+```sql
+CREATE OR REPLACE TABLE gold_scn1.gold_shortage_monthly AS
+SELECT s.month, p.analysis_period, s.molecule_id, s.on_shortage_list
+FROM silver_scn1.ext_shortage_monthly s
+JOIN gold_scn1.gold_dim_molecule d USING (molecule_id)     -- portfolio medicines only
+JOIN gold_scn1.gold_pnl_monthly p  USING (month);
+```
+
 ### 4.5 `gold_customer_monthly`
 
 ```sql
@@ -614,6 +639,7 @@ ALTER TABLE gold_scn1.gold_dim_molecule     ADD PRIMARY KEY (molecule_id) NOT EN
 ALTER TABLE gold_scn1.gold_pnl_monthly      ADD PRIMARY KEY (month) NOT ENFORCED;
 ALTER TABLE gold_scn1.gold_fct_margin       ADD PRIMARY KEY (month, sku_id, customer_id) NOT ENFORCED;
 ALTER TABLE gold_scn1.gold_market_monthly   ADD PRIMARY KEY (month, molecule_id) NOT ENFORCED;
+ALTER TABLE gold_scn1.gold_shortage_monthly ADD PRIMARY KEY (month, molecule_id) NOT ENFORCED;
 ALTER TABLE gold_scn1.gold_customer_monthly ADD PRIMARY KEY (month, customer_id) NOT ENFORCED;
 ALTER TABLE gold_scn1.gold_plant_monthly    ADD PRIMARY KEY (month, line_id) NOT ENFORCED;
 ALTER TABLE gold_scn1.gold_driver_findings  ADD PRIMARY KEY (run_id, finding_id) NOT ENFORCED;
@@ -627,6 +653,9 @@ ALTER TABLE gold_scn1.gold_fct_margin
 ALTER TABLE gold_scn1.gold_market_monthly
   ADD CONSTRAINT fk_market_molecule FOREIGN KEY (molecule_id) REFERENCES gold_scn1.gold_dim_molecule (molecule_id) NOT ENFORCED,
   ADD CONSTRAINT fk_market_month    FOREIGN KEY (month)       REFERENCES gold_scn1.gold_pnl_monthly (month) NOT ENFORCED;
+ALTER TABLE gold_scn1.gold_shortage_monthly
+  ADD CONSTRAINT fk_shortage_molecule FOREIGN KEY (molecule_id) REFERENCES gold_scn1.gold_dim_molecule (molecule_id) NOT ENFORCED,
+  ADD CONSTRAINT fk_shortage_month    FOREIGN KEY (month)       REFERENCES gold_scn1.gold_pnl_monthly (month) NOT ENFORCED;
 ALTER TABLE gold_scn1.gold_customer_monthly
   ADD CONSTRAINT fk_customer_month FOREIGN KEY (month) REFERENCES gold_scn1.gold_pnl_monthly (month) NOT ENFORCED;
 ALTER TABLE gold_scn1.gold_plant_monthly
@@ -873,6 +902,8 @@ WITH checks AS (
                                                        - (SELECT COUNT(*) FROM silver_scn1.fact_sales_monthly))
   UNION ALL SELECT 'row count: market = molecules x months', ABS((SELECT COUNT(*) FROM gold_scn1.gold_market_monthly)
        - (SELECT COUNT(*) FROM gold_scn1.gold_dim_molecule) * (SELECT COUNT(*) FROM gold_scn1.gold_pnl_monthly))
+  UNION ALL SELECT 'row count: shortage = molecules x months', ABS((SELECT COUNT(*) FROM gold_scn1.gold_shortage_monthly)
+       - (SELECT COUNT(*) FROM gold_scn1.gold_dim_molecule) * (SELECT COUNT(*) FROM gold_scn1.gold_pnl_monthly))
   UNION ALL SELECT 'row count: customer_monthly = customers x months', ABS((SELECT COUNT(*) FROM gold_scn1.gold_customer_monthly)
        - (SELECT COUNT(*) FROM silver_scn1.dim_customer) * (SELECT COUNT(*) FROM gold_scn1.gold_pnl_monthly))
   UNION ALL SELECT 'row count: pnl_monthly = 36', ABS((SELECT COUNT(*) FROM gold_scn1.gold_pnl_monthly) - 36)
@@ -904,6 +935,7 @@ About check 4: the cost allocated to customers by units adds back exactly to eac
 | 2 | `gold_pnl_monthly` | silver, and bronze (only to count duplicates) |
 | 3 | `gold_fct_margin` | silver, steps 1–2 |
 | 4 | `gold_market_monthly` | silver, steps 1–2 |
+| 4a | `gold_shortage_monthly` (added 10 Dec) | silver, steps 1–2 |
 | 5 | `gold_customer_monthly` | silver, steps 2–3 |
 | 6 | `gold_plant_monthly` | silver, step 2 |
 | 7 | `ALTER` on `gold_driver_findings`; declared keys (§4.8) | — |
@@ -915,6 +947,6 @@ Tables to drop in step 10: `gold_dim_molecule_segment`, `gold_kpi_summary`, `gol
 
 That is 16 names: the 11 summary tables plus the 5 tables that are renamed or merged into the new 7. `gold_fct_margin` and `gold_driver_findings` are rebuilt or altered in place, so they are not dropped.
 
-After the migration, `gold_scn1` holds **7 tables and 7 views**, and nothing else.
+After the migration, `gold_scn1` holds **7 tables and 7 views**, and nothing else. `gold_shortage_monthly` was added on 10 Dec, so it now holds **8 tables and 7 views**.
 
 If a dashboard already points at an old table name, such as `gold_kpi_summary`, either point it at the matching `vw_` view, or create the view under the old name instead.
