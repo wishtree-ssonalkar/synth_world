@@ -35,7 +35,7 @@ BEGIN
   SET callable_methods = ARRAY(
     SELECT m.method_id FROM UNNEST(h.method_ids) AS id
     JOIN meta_scn1.meta_method m ON m.method_id = id
-    WHERE m.status = 'live' ORDER BY m.method_id);
+    WHERE m.status IN ('live', 'local_override') ORDER BY m.method_id);  -- R9: local_override (M2) is callable
 
   IF p_reason = 'no_data' THEN
     IF IFNULL(h.data_available, TRUE) THEN

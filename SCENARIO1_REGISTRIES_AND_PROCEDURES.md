@@ -334,7 +334,7 @@ CREATE TABLE meta_scn1.meta_selection_rule (
 | R4 | 4 | scope_type | scope is a customer or channel | run M7 and check C2 | [M7] | `{}` |
 | R6 | 6 | residual | unexplained share > `max_residual_share` (definition below) | new round on the largest M4 loss cells, reporting which components remain unexplained | [M4] | `{"max_residual_share": 0.10, "max_rounds": 3}` |
 | R8 | 8 | no_data | `data_available = FALSE` | record it with `proc_record_not_tested(reason 'no_data')`: grade D, never guess | [] | `{}` |
-| R9 | 9 | no_live_method | no method in the hypothesis's `method_ids` is `live` | record it with `proc_record_not_tested(reason 'no_live_method')`: grade D, call nothing | [] | `{}` |
+| R9 | 9 | no_live_method | no method in the hypothesis's `method_ids` is `live` or `local_override` | record it with `proc_record_not_tested(reason 'no_live_method')`: grade D, call nothing | [] | `{}` |
 | R10 | 10 | verdict_direction | a `supported` hypothesis whose measured effect points the opposite way from the change | report it as an offset, not a driver: verdict and grade unchanged, finding row written as normal, and it does not count as explaining a component under R6 | [] | `{}` |
 
 **Unexplained share (R6, agreed with the AI team, A2).**
