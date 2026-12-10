@@ -27,6 +27,7 @@ EXPECTED = {
     "proc_m5_entry_event",
     "proc_m7_contract",
     "proc_m8_cohort",
+    "proc_m11_service",
     "proc_m9_cost_fx",
     "proc_metric_value",
     "proc_record_not_tested",
