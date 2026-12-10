@@ -77,9 +77,9 @@ What silver fixes:
 - **Missing wholesaler deductions:** filled from the P&L gap, then split using the rates in the neighbouring months. `deduction_source = 'imputed_from_pnl'` marks those rows.
 - **Result:** silver ties to the official P&L within **0.008%** in every month. Bronze was 26% off.
 
-### Gold (`gold_scn1`): 8 tables
+### Gold (`gold_scn1`): 9 tables
 
-Gold is a **star**: one central fact table, six context tables (each holding exactly one row per key), and the results table. **The engine and the dashboards read only these 8 tables** (plus views on them). **The AI gets its numbers only through procedures and findings; only procedures and methods query gold tables.** The full design, build SQL and cardinality checks are in `SCENARIO1_GOLD_LAYER.md`.
+Gold is a **star**: one central fact table, seven context tables (each holding exactly one row per key), and the results table. **The engine and the dashboards read only these 9 tables** (plus views on them). **The AI gets its numbers only through procedures and findings; only procedures and methods query gold tables.** The full design, build SQL and cardinality checks are in `SCENARIO1_GOLD_LAYER.md`.
 
 | # | Table | One row per… | Primary key | Rows | What it holds |
 |---|---|---|---|---|---|
@@ -91,11 +91,12 @@ Gold is a **star**: one central fact table, six context tables (each holding exa
 | 6 | `gold_pnl_monthly` | month | `month` | 36 | The calendar; official P&L vs our detail (`reconciles`), one-off items, USD/INR rate, data-quality issues for the month |
 | 7 | `gold_driver_findings` | finding | `run_id, finding_id` | 0 | Results, written only by the calculations (schema below) |
 | 8 | `gold_shortage_monthly` | medicine × month | `month, molecule_id` | 2,160 | Whether the medicine is on the drug shortage list that month (added 10 Dec, read by M14) |
+| 9 | `gold_buyer_group_monthly` | customer × month | `month, customer_id` | 288 | The buying group each customer belongs to that month (added 10 Dec, read by M7 for H11) |
 
 **Relationships:** every context table is on the "one" side of a one-to-many link to `gold_fct_margin`:
 - `molecule_id` → `gold_dim_molecule`;
 - `month + molecule_id` → `gold_market_monthly` and `gold_shortage_monthly`;
-- `month + customer_id` → `gold_customer_monthly`;
+- `month + customer_id` → `gold_customer_monthly` (and from there `gold_buyer_group_monthly`);
 - `month + line_id` → `gold_plant_monthly`;
 - `month` → `gold_pnl_monthly`.
 
@@ -308,7 +309,7 @@ All thresholds are **starting values** to tune with the business.
 | H8 | Scope | Part of the decline is outside US generics | — | — | M2, M4 | — | — | — | Medium | **No** (US data only), so grade D |
 | H9 | Service | Supply or service problems cost share | volume, share | fct_margin (`units_ordered`), market_monthly | M11 | Fill rate drops ≥3 pp one to two months before a share loss | Fill rate stable (±1 pp) | Transient | Low–Med | Yes (service columns in `gold_fct_margin`) |
 | H10 | One-offs | One-off items are sitting inside the run-rate | one-off provisions | pnl_monthly | M1 | Non-recurring items are ≥0.5% of net sales in the period | No items flagged | Transient, a single month | Medium | Yes |
-| H11 | Buyer power | Buyer consolidation increased their bargaining power | gross-to-net, share | — | M7 | — | — | — | Low–Med | **No** (no concentration data), so grade D |
+| H11 | Buyer power | Buyer consolidation increased their bargaining power | gross-to-net, share | buyer_group_monthly, fct_margin | M7 | A customer joins a buyer group that already has a member, and the group's gross-to-net rate rises ≥1 pp in the 6 months from the event | No consolidation in scope, or the rate within ±0.5 pp after the event | Structural, until the group's contracts are renegotiated | Low–Med | Yes (since 10 Dec) |
 | H12 | Supply | A competitor exit or shortage gave temporary price relief | list price | market_monthly, shortage_monthly, fct_margin | M14 | Competitor count falls or the molecule goes on the shortage list, and list price per dose rises ≥3% in the 3 months after | No exit or shortage in scope, or list price within ±1% after the event | Transient, until competitors return or supply recovers | Low–Med | Yes (since 10 Dec) |
 
 ### 4.5 Checks that must be run (`meta_check`)
@@ -336,7 +337,7 @@ When a check fires, it **limits what a hypothesis may claim**. A check never bec
 | M4 | Pareto of the biggest losses | bigquery_sql | `engine_scn1.proc_m4_pareto` | gold_fct_margin | Core |
 | M5 | Competitor-entry event study | bigquery_sql | `engine_scn1.proc_m5_entry_event` | gold_market_monthly, gold_dim_molecule, gold_fct_margin | Core |
 | M6 | Difference-in-differences vs control molecules | cloud_run_python | `/m6-did` | gold_market_monthly, gold_dim_molecule (`is_control`), gold_fct_margin | Stretch |
-| M7 | Customer and contract analysis | bigquery_sql | `engine_scn1.proc_m7_contract` | gold_customer_monthly, gold_fct_margin | Core |
+| M7 | Customer and contract analysis (H4), buyer consolidation (H11) | bigquery_sql | `engine_scn1.proc_m7_contract` | gold_customer_monthly, gold_buyer_group_monthly, gold_fct_margin | Core |
 | M8 | Launch cohorts | bigquery_sql | `engine_scn1.proc_m8_cohort` | gold_fct_margin, gold_dim_molecule | Stretch |
 | M9 | Cost, absorption and FX | bigquery_sql | `engine_scn1.proc_m9_cost_fx` | gold_plant_monthly, gold_pnl_monthly, gold_fct_margin | Core |
 | M10 | Change-point detection | cloud_run_python | `/m10-changepoint` | gold_fct_margin (added up to month) | Stretch |
@@ -491,7 +492,7 @@ The AI reads `meta_selection_rule`, `meta_driver_tree`, `meta_hypothesis` and `m
   - List price could be lost exclusivity (H1), new competitors (H2), or a competitor exit or shortage (H12).
   - Discounts could be higher deductions (H3) or contract resets (H4).
   - Exchange rate is H7. Mix is handled by check C1.
-- **Causes we can't test** are recorded with `proc_record_not_tested`, grade D, straight away: no data (H8, H11; rule R8), or a method that doesn't support the scope (`scope_not_supported`, e.g. H9 at customer level). They are never guessed.
+- **Causes we can't test** are recorded with `proc_record_not_tested`, grade D, straight away: no data (H8; rule R8), or a method that doesn't support the scope (`scope_not_supported`, e.g. H9 at customer level). They are never guessed.
 - **Margin-only causes** (H5 launches, H6 absorption, H10 one-offs) are skipped for a sales question. The AI offers the margin view as a follow-up.
 - **Feedback:** if analysts rejected a cause last time, it gets a lower priority.
 - **Result:** a to-do list of causes to test, in order.

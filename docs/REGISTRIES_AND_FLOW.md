@@ -300,7 +300,7 @@ Note there are **60 molecules**, not 30 — easy to undercount off a truncated l
 
 **Metric aliases live in a separate table, `meta_metric_alias`** (`bigquery/migrations/2026-12-10_meta_metric_alias.sql`, applied 10 Dec): 22 short names such as "GM", "gross margin %", "GTN", "GP" mapped to their `metric_id`. Kept out of `meta_entity_alias` on purpose: those rows are scope filters checked against `tvf_entities()`, and metrics are not scopes. Integrity checks (l)–(n) guard it.
 
-### 2.10 `meta_table_catalog` — 8 rows, all `layer = gold`
+### 2.10 `meta_table_catalog` — 9 rows, all `layer = gold`
 
 ```
 table_name, layer, grain, primary_key, description,
@@ -513,10 +513,10 @@ resolve   metric_id = market_share · comparison = YoY
           allowed_scope_types = portfolio | molecule | segment   (not customer)
 plan      4 primary hypotheses: H1, H2 (prior High) · H9, H11 (Low–Medium)
 filter    H9  → M11 live (since 10 Dec)                       → tested
-          H11 → data_available = false                        → R8 → grade D
+          H11 → M7 (buyer groups, since 10 Dec)               → tested
 order     R1 ✓ (M2 unavailable, so M1+M4) · R2 ✓ M3 before M5 · R3 ✓ M5
           R4 ✗ · R5 ✗ · R6 cannot evaluate (needs M2) · R8 ✓ · R9 ✓ · R10 ✓
-execute   M1 → CHECKS → M4 → M3 → M5 → M11, plus one not-tested row (H11)
+execute   M1 → CHECKS → M4 → M3 → M5 → M7 → M11
 ```
 
 Real figures from gold: portfolio share fell **34.995% → 34.255% (−0.74pp)** while the market grew 52.3m → 55.8m units. But every molecule we compete in fell 3–6 points, led by MOL-001 at **−6.0pp** with competitors going 1 → 4. The units weighting flatters the portfolio number; always show the molecule breakdown beside it.

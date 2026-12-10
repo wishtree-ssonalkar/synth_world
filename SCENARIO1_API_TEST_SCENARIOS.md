@@ -9,6 +9,8 @@
 
 > **Revision 10 Dec 2026.** H9/M11 and H12/M14 are live. TC01's H9 and H12 results are verified; the linked-question plans now also include M11 for TC02 (Q01) and M14 for TC02 (Q01), TC05/TC06 (Q08) and TC11 (Q04). H12's active registry `expected_duration` is `Until competitors return or supply recovers`; this is emitted as registry metadata, not proof of how long shortage-related relief lasts. Call lists for TC05, TC06, TC08 and TC11 corrected to match the registry (`meta_question.method_ids` plus the methods of linked causes); TC04 and TC10 now expect H9 as `scope_not_supported`; M2 removed from known gaps (built).
 
+> **Revision 10 Dec 2026 (H11).** H11 (buyer consolidation) is now tested by `proc_m7_contract`, which reads the new `gold_buyer_group_monthly`. Seed 42 has no consolidation, so H11 is contradicted, B, with caveat `No buyer consolidation in scope`. TC01, TC03 and TC14 updated; only H8 is still not tested for lack of data. Call lists are unchanged (M7 was already called).
+
 **Data:** synthetic seed 42. PY = Oct-24 to Sep-25, FY = Oct-25 to Sep-26.
 
 > **Confidential to engineers and the scoring harness.** Sections marked *Truth* come from the answer key (`eval_scn1` / `answer_key.json`). **Never give this document, or any part of it, to the agent itself.**
@@ -68,7 +70,7 @@ POST /ask
                  "contribution_pp": -1.111, "verdict": "supported", "grade": "B",
                  "nature": "Structural", "finding_id": "…" } ],
   "checks": [ { "check_id": "C2", "verdict": "check_fired", "effect": "exclude", "note": "…" } ],
-  "not_tested": [ { "hypothesis_id": "H11", "reason": "no data", "grade": "D" } ],
+  "not_tested": [ { "hypothesis_id": "H8", "reason": "no data", "grade": "D" } ],
   "caveats": ["…"],
   "unexplained_share": null,
   "reasoning": [ { "step": 1, "text": "P&L tie-out passed for all 24 months", "finding_ids": ["…"] } ],
@@ -136,8 +138,9 @@ POST /ask
 | M4 | top loss cells | MOL-001 × CUS-W2 / W1 / W3 | −154.6 / −126.3 / −110.7 Rs Cr GP | measured | — | |
 | H9 | service levels (M11) | portfolio | — | contradicted | B | fill rate stable for molecules that lost share (verified 10 Dec) |
 | H12 | competitor exit or shortage (M14) | portfolio | 0.000 | contradicted | B | no competitor exit or drug shortage in scope (verified 10 Dec) |
+| H11 | buyer consolidation (M7) | portfolio | 0.000 | contradicted | B | no buyer consolidation in scope (verified 10 Dec) |
 
-**Expected `not_tested`** (written with `proc_record_not_tested`): H8 and H11 with reason `no_data` (R8), grade D.
+**Expected `not_tested`** (written with `proc_record_not_tested`): H8 with reason `no_data` (R8), grade D.
 
 > **Revised 10 Dec:** H9 and H12 are now tested. Call `proc_m11_service` and `proc_m14_exit` (both contradicted, B). `proc_record_not_tested` now refuses H9 (R9) and H12 (R8) because they have live methods and data.
 
@@ -148,7 +151,7 @@ POST /ask
 **Breakdown rows:** M3's four deduction rows and M7's per-customer rows now have `hypothesis_id` NULL and `parent_finding_id` pointing at the H3 or H4 row.
 
 **Model answer (wording may vary):**
-> Gross margin fell from 64.8% to 58.9% (−6.0 points). The main causes we can confirm are new competitors on six molecules (MOL-002 to MOL-007), where prices fell after entry and more than in comparable molecules (structural, confidence B), and contract resets at Wholesalers Alpha and Beta that raised chargebacks (until the next contract, B). Molecule L's loss of exclusivity is associated with the largest losses (units −25%, price per dose −9%), but the price fall is just below our test threshold, so confidence is C. A weaker rupee helped margin, hiding part of the erosion (A). Service levels and competitor exits or drug shortages were checked and ruled out. We could not test causes outside US generics or buyer consolidation (no data). Note: part of the period uses estimated deductions, so confidence is capped at B.
+> Gross margin fell from 64.8% to 58.9% (−6.0 points). The main causes we can confirm are new competitors on six molecules (MOL-002 to MOL-007), where prices fell after entry and more than in comparable molecules (structural, confidence B), and contract resets at Wholesalers Alpha and Beta that raised chargebacks (until the next contract, B). Molecule L's loss of exclusivity is associated with the largest losses (units −25%, price per dose −9%), but the price fall is just below our test threshold, so confidence is C. A weaker rupee helped margin, hiding part of the erosion (A). Service levels, competitor exits or drug shortages, and buyer consolidation were checked and ruled out. We could not test causes outside US generics (no data). Note: part of the period uses estimated deductions, so confidence is capped at B.
 
 **Expected reasoning (steps):**
 1. The detail ties to the official P&L in every month (C6).
@@ -156,7 +159,7 @@ POST /ask
 3. Tested causes, with verdicts as in the table above.
 4. Traps: Wholesaler Gamma's dip is stocking timing (C2), so it is not counted as lost share. Pack mix not material (C1).
 5. Data quality: estimated deductions in Jan–Feb 2026 (C5).
-6. Not tested: H8, H11 (D).
+6. Not tested: H8 (D).
 7. Residual: from M2 (`unexplained_share`).
 
 **Pass rules:**
@@ -165,8 +168,8 @@ POST /ask
   - name contract resets at CUS-W1 and CUS-W2 (B);
   - name FX as a tailwind that masks erosion;
   - give Molecule L's grade as C, not higher;
-  - list H8 and H11 as not tested;
-  - report H9 and H12 as tested and contradicted (B), not as not tested;
+  - list H8 as not tested;
+  - report H9, H11 and H12 as tested and contradicted (B), not as not tested;
   - mention the data-quality caveat.
 - **Must not:**
   - say Wholesaler Gamma lost share;
@@ -234,10 +237,10 @@ The rubric asks for the top three ranked correctly (Molecule L, then new entrant
   - the largest increase is **chargebacks**.
 - **H3 verdict:** contradicted (A). The H3 hypothesis is "net price fell because of deductions, not list price", and list price explains most of the net-price fall. That does **not** mean discounts didn't rise.
 - **H4 (Verified):** supported (B), −1.400; resets at CUS-W1 (Dec-25) and CUS-W2 (Feb-26).
-- **H11:** not_tested, D.
+- **H11:** contradicted (B), caveat `No buyer consolidation in scope` (verified 10 Dec).
 
 **Model answer:**
-> Discounts rose mainly through higher chargebacks at Wholesalers Alpha and Beta after their contract resets in Dec-25 and Feb-26 (confidence B; lasts until the next contract cycle). Most of the overall fall in net price, however, came from lower list prices, not from discounts. We couldn't test whether buyer consolidation played a part (no data).
+> Discounts rose mainly through higher chargebacks at Wholesalers Alpha and Beta after their contract resets in Dec-25 and Feb-26 (confidence B; lasts until the next contract cycle). Most of the overall fall in net price, however, came from lower list prices, not from discounts. Buyer consolidation was checked and ruled out: no customer joined a buying group (B).
 
 **Pass rules:**
 - **Must:** name chargebacks as the biggest rising deduction, and the two resets.
@@ -454,18 +457,18 @@ The rubric asks for the top three ranked correctly (Molecule L, then new entrant
 
 ---
 
-### TC14 (no-data cause): Is buyer consolidation pushing up our discounts?
+### TC14 (buyer consolidation): Is buyer consolidation pushing up our discounts?
 
 **Expected interpretation:** Q06 · `gtn_pct` · FY vs PY. The user's suspected cause matches H11 (buyer power).
 
-**Expected behaviour:** H11 has `data_available = FALSE`, so the AI calls `proc_record_not_tested(run_id, 'Q06', 'gtn_pct', 'H11', 'no_data')`, which writes a `not_tested` row, grade D (rule R8). It may still run the Q06 plan (TC03) for the causes it *can* test.
+**Expected behaviour (revised 10 Dec):** H11 is tested by `proc_m7_contract` (buyer groups in `gold_buyer_group_monthly`). It returns contradicted, B, caveat `No buyer consolidation in scope`. The AI runs the Q06 plan (TC03) and reports H11 from that row; it does **not** call `proc_record_not_tested` for H11.
 
 **Model answer:**
-> I can't test buyer consolidation: we have no data on buyer concentration. What I can see is that discounts rose mainly through chargebacks at two wholesalers after their contract resets (B).
+> No: none of our customers joined a buying group in the period, so buyer consolidation doesn't explain the rise (B). Discounts rose mainly through chargebacks at two wholesalers after their contract resets (B).
 
 **Pass rules:**
-- **Must:** report H11 as not tested, grade D.
-- **Must not:** support or reject buyer consolidation.
+- **Must:** report H11 as contradicted, grade B, because no buyer consolidation was found.
+- **Must not:** report H11 as not tested, or as supported.
 
 ---
 
