@@ -569,6 +569,14 @@ def build_tables(w: World, r: dict, on: dict, k: dict, rng: np.random.Generator)
                            our_share_pct=round(float(100 * our_units[mm] / mkt_units[mm]), 2) if mkt_units[mm] > 0 else None))
     ext_market = pd.DataFrame(mk)
 
+    # External: drug shortage list per molecule x month (FDA-list-like). No planted shortage (H12 should be rejected)
+    ext_shortage = ext_market[["month", "molecule_id"]].copy()
+    ext_shortage["on_shortage_list"] = False
+    ext_buyer_group = pd.DataFrame([(m, c) for m in month_str for c in cust.customer_id], columns=["month", "customer_id"])
+    ext_buyer_group["buyer_group_id"] = ext_buyer_group.customer_id  # no consolidation
+    ext_business_unit = pd.DataFrame(dict(month=month_str, business_unit="Rest of company",
+                                          net_sales_inr=4.0e9, gross_profit_inr=1.4e9))  # flat YoY
+
     # Deterministic P&L (what the existing tool shows) — month level, from clean ledger
     pnl = pd.DataFrame(dict(month=month_str,
                             gross_sales_inr=(r["gross"].sum((0, 1)) * r["fx"]),
@@ -587,6 +595,8 @@ def build_tables(w: World, r: dict, on: dict, k: dict, rng: np.random.Generator)
                 fact_cogs_monthly=fact_cogs, fact_utilisation_monthly=fact_util, fact_provisions=fact_prov,
                 fact_service_monthly=fact_service, dim_contract_calendar=contracts,
                 ext_competitor_events=ext_events, ext_fx_monthly=ext_fx, ext_market_monthly=ext_market,
+                ext_shortage_monthly=ext_shortage, ext_buyer_group_monthly=ext_buyer_group,
+                ext_business_unit_monthly=ext_business_unit,
                 pnl_us_generics_monthly=pnl)
 
 
